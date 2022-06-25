@@ -3,7 +3,14 @@
 # https://docs.kubermatic.com/kubermatic/v2.20/references/rest_api_reference/
 
 generate_nonce() {
-  head -c 32 /proc/sys/kernel/random/uuid
+  local length=40
+
+  if [[ -r /proc/sys/kernel/random/uuid ]]
+  then
+    head -c "$length" /proc/sys/kernel/random/uuid
+  else
+    shuf -er -n "${length}" {A..Z} {a..z} {0..9} -- - | tr -d '\n'
+  fi
 }
 
 oidc_login() {
