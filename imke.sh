@@ -117,6 +117,32 @@ get_cluster_name() {
     jq -er --arg id "$cluster_id" '.[] | select(.id == $id).name'
 }
 
+get_cluster_project() {
+  local cluster_name="$1"
+  local project_id
+  local data_proj
+
+  data_proj="$(get_projects)"
+  for project_id in $(jq -er '.[].id' <<< "$data_proj")
+  do
+    if get_clusters "$project_id" | jq -er --arg cluster "$cluster_name" '.[] | select(.name == $cluster).id' >/dev/null 2>&1
+    then
+      <<<"$data_proj" jq -er --arg project_id "$project_id" '.[] | select(.id == $project_id)'
+      return
+    fi
+  done
+
+  return 1
+}
+
+get_cluster_project_id() {
+  get_cluster_project "$@" | jq -er '.id'
+}
+
+get_cluster_project_name() {
+  get_cluster_project "$@" | jq -er '.name'
+}
+
 get_request() {
   if [[ -n "$RAW" ]]
   then
@@ -167,14 +193,25 @@ clusters() {
 }
 
 kubeconfig() {
-  local project_name="$1"
-  local cluster_name="$2"
+  local cluster_name="$1"
+
+  local project_id
+  project_id=$(get_cluster_project_id "$cluster_name")
 
   local cluster_id
-  cluster_id="$(get_cluster_id -n "$project_name" "$cluster_name")"
+  cluster_id="$(get_cluster_id "$project_id" "$cluster_name")"
 
-  get_kubeconfig -n "$project_name" "$cluster_name" | \
+  get_kubeconfig "$project_id" "$cluster_id" | \
     sed "s/${cluster_id}/${cluster_name}/g" # replace cluster_id with cluster_name
+}
+
+# kubectl exec via KKP
+kexec() {
+  local cluster_name="$1"; shift
+  local kubeconfig_data
+  kubeconfig_data="$(kubeconfig "$cluster_name")"
+
+  KUBECONFIG='' kubectl "$@" --kubeconfig <(echo "$kubeconfig_data")
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
