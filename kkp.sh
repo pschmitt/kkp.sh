@@ -230,6 +230,10 @@ get_kubeconfig() {
   RAW=1 get_request "v2/projects/${project_id}/clusters/${cluster_id}/kubeconfig"
 }
 
+token() {
+  echo "$KKP_API_TOKEN"
+}
+
 projects() {
   get_projects | jq -er '.[].name' | sort
 }
@@ -310,6 +314,9 @@ then
         KKP_CLUSTER="$2"
         shift 2
         ;;
+      --keep|--stay-alive|--no-logout|-L)
+        NO_LOGOUT=1
+        ;;
       *)
         break
         ;;
@@ -328,8 +335,12 @@ then
     fi
   fi
 
-  # Invalidate token on exit
-  trap logout EXIT
+  # Invalidate token on exit, unless token output is explicitly requested or
+  # logout explicitly disabled
+  if [[ -z "$NO_LOGOUT" ]] && [[ "$1" != "token" ]]
+  then
+    trap logout EXIT
+  fi
 
   # Call command
   "$@"
