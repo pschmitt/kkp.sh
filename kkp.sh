@@ -266,6 +266,30 @@ kubeconfig() {
     sed "s/${cluster_id}/${cluster_name}/g" # replace cluster_id with cluster_name
 }
 
+all_kubeconfigs() {
+  local output_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/kube/kkp"
+  local prefix="${KKP_KUBECONFIG_PREFIX:-kkp-}"
+  local cluster_id project_id
+  local cluster_name
+
+  echo "[INFO] kubeconfigs will be stored in ${output_dir}/"
+  mkdir -p "$output_dir"
+
+  for project_id in $(get_projects | jq -er '.[].id')
+  do
+    for cluster_id in $(get_clusters "$project_id" | jq -er '.[].id')
+    do
+      cluster_name="$(get_cluster_name "$project_id" "$cluster_id")"
+      get_kubeconfig "$project_id" "$cluster_id" | \
+        sed "s/${cluster_id}/${prefix}${cluster_name}/g" | \
+        sed "s/name: default/name: ${prefix}${cluster_name}/g" | \
+        sed "s/user: default/user: ${prefix}${cluster_name}/g" > \
+        "${output_dir}/${cluster_name}.yaml"
+    done
+  done
+}
+
+
 # kubectl command via KKP
 kubectl() {
   local cluster_name="${KKP_CLUSTER}"
