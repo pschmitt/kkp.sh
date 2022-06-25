@@ -17,23 +17,30 @@ oidc_login() {
   local init_url="${base_url}/dex/auth?response_type=id_token&client_id=kubermatic&redirect_uri=https://${api_host}/projects&scope=openid%20email%20profile%20groups&nonce=${nonce}"
 
   local login_endpoint
-  login_endpoint="$(curl -fsSL "$init_url" | pup 'form attr{action}' | head -1)"
+  login_endpoint="$(curl -fsSL "$init_url" | \
+    sed -nr 's/.*<form .*action="([^"]+)".*/\1/p' | head -1)"
 
   local login_url
   login_url="${base_url}${login_endpoint}"
 
   local final_url
-  final_url=$(curl -fsSL -o /dev/null -w '%{url_effective}' \
+  if ! final_url=$(curl -fsSL -o /dev/null -w '%{url_effective}' \
     -H 'Content-Type: application/x-www-form-urlencoded' \
     --data-urlencode "login=${username}" \
     --data-urlencode "password=${password}" \
     "$login_url")
+  then
+    echo "OIDC Login failed." >&2
+    return 1
+  fi
 
   # FIXME This is obviously a bit ugly
   # shellcheck disable=2034
   local id_token access_token state token_type expires_in
   eval "$(sed -r -e 's|https://[^#]+#||' <<< "$final_url" | tr '&' '\n')"
   echo "$id_token"
+
+  [[ -z "$oid_token" ]]
 }
 
 api_request() {
@@ -49,11 +56,50 @@ api_request() {
     extra_args+=(-H "Authorization: Bearer $KKP_API_TOKEN")
   fi
 
-  curl -X "$method" -fsSL \
+  local status_code output
+  output="$(mktemp)"
+  # shellcheck disable=2064
+  trap "rm -f $output" EXIT
+
+  status_code="$(curl -fsSL -w "%{http_code}" -o "$output" \
+    -X "$method" \
     -H "accept: application/json" \
     "${extra_args[@]}" \
     "https://${api_host}/api/${endpoint}" \
-    "$@"
+    "$@")"
+
+  # echo "status code: $status_code" >&2
+
+  case "$status_code" in
+    401)
+      echo "Login failed! Please verify the provided credentials." >&2
+      return 1
+      ;;
+  esac
+
+  # Output response
+  if [[ -n "$RAW" ]]
+  then
+    cat "$output"
+  else
+    jq . "$output"
+  fi
+
+  # clean up
+  rm -f "$output"
+}
+
+get_request() {
+  api_request GET "$@"
+}
+
+post_request() {
+  api_request POST "$@"
+}
+
+logout() {
+  # The output of a successful logout is '{}'
+  RAW=1 post_request "v1/me/logout" >/dev/null
 }
 
 get_projects() {
@@ -143,15 +189,6 @@ get_cluster_project_name() {
   get_cluster_project "$@" | jq -er '.name'
 }
 
-get_request() {
-  if [[ -n "$RAW" ]]
-  then
-    api_request GET "$@"
-  else
-    api_request GET "$@" | jq --exit-status
-  fi
-}
-
 get_kubeconfig() {
   local project_id
   local cluster_id
@@ -174,11 +211,11 @@ get_kubeconfig() {
 }
 
 projects() {
-  get_projects | jq -er '.[].name'
+  get_projects | jq -er '.[].name' | sort
 }
 
 clusters() {
-  local project_name="$1"
+  local project_name="${1:-$KKP_PROJECT}"
 
   if [[ -n "$project_name" ]]
   then
@@ -187,13 +224,13 @@ clusters() {
     local proj
     for proj in $(projects)
     do
-      get_clusters -n "$proj" | jq -er --arg proj "$proj" '.[] | .name + "\t(" + $proj + ")"'
-    done | column -t
+      get_clusters -n "$proj" | jq -er --arg proj "$proj" '.[] | .name + "\t[" + $proj + "]"'
+    done | sort | column -t
   fi
 }
 
 kubeconfig() {
-  local cluster_name="$1"
+  local cluster_name="${KKP_CLUSTER}"
 
   local project_id
   project_id=$(get_cluster_project_id "$cluster_name")
@@ -205,17 +242,19 @@ kubeconfig() {
     sed "s/${cluster_id}/${cluster_name}/g" # replace cluster_id with cluster_name
 }
 
-# kubectl exec via KKP
-kexec() {
-  local cluster_name="$1"; shift
+# kubectl command via KKP
+kubectl() {
+  local cluster_name="${KKP_CLUSTER}"
   local kubeconfig_data
   kubeconfig_data="$(kubeconfig "$cluster_name")"
 
-  KUBECONFIG='' kubectl "$@" --kubeconfig <(echo "$kubeconfig_data")
+  KUBECONFIG='' command kubectl --kubeconfig <(echo "$kubeconfig_data") "$@"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
 then
+  set -o pipefail
+
   while [[ -n "$*" ]]
   do
     case "$1" in
@@ -239,6 +278,14 @@ then
         KKP_API_HOST="$2"
         shift 2
         ;;
+      --project|-P)
+        KKP_PROJECT="$2"
+        shift 2
+        ;;
+      --cluster|-c)
+        KKP_CLUSTER="$2"
+        shift 2
+        ;;
       *)
         break
         ;;
@@ -250,8 +297,16 @@ then
   # Log in if no API token provided
   if [[ -z "$KKP_API_TOKEN" ]]
   then
-    KKP_API_TOKEN="$(oidc_login "$KKP_USERNAME" "$KKP_PASSWORD")"
+    if ! KKP_API_TOKEN="$(oidc_login "$KKP_USERNAME" "$KKP_PASSWORD")"
+    then
+      echo "Login failed! Host: $KKP_API_HOST Username: $KKP_USERNAME" >&2
+      exit 1
+    fi
   fi
 
+  # Invalidate token on exit
+  trap logout EXIT
+
+  # Call command
   "$@"
 fi
