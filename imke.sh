@@ -2,6 +2,19 @@
 
 # https://docs.kubermatic.com/kubermatic/v2.20/references/rest_api_reference/
 
+curl() {
+  if [[ -n "$DEBUG" ]]
+  then
+    local curl_cmd="curl ${*@Q}"
+    if grep -q "Authorization: Bearer" <<< "$curl_cmd"
+    then
+      curl_cmd="$(sed "s|${KKP_API_TOKEN}|**SECRET_TOKEN**|g" <<< "$curl_cmd")"
+    fi
+    echo "[DEBUG] $curl_cmd" >&2
+  fi
+  command curl "$@"
+}
+
 generate_nonce() {
   local length=40
 
@@ -268,6 +281,10 @@ then
       help|h|-h|--help)
         usage
         exit 0
+        ;;
+      --debug|-D)
+        DEBUG=1
+        shift
         ;;
       --token|-t)
         KKP_API_TOKEN="$2"
