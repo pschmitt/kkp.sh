@@ -44,6 +44,8 @@ curl() {
   command curl "$@"
 }
 
+# API helper funcs
+
 generate_nonce() {
   local length=40
 
@@ -145,6 +147,8 @@ get_request() {
 post_request() {
   api_request POST "$@"
 }
+
+# API functions
 
 logout() {
   # The output of a successful logout is '{}'
@@ -297,9 +301,12 @@ get_cluster_project() {
   data_proj="$(get_projects)"
   for project_id in $(jq -er '.[].id' <<< "$data_proj")
   do
-    if get_clusters "$project_id" | jq -er --arg cluster "$cluster_name" '.[] | select(.name == $cluster).id' >/dev/null 2>&1
+    if get_clusters "$project_id" | \
+      jq -er --arg cluster "$cluster_name" \
+        '.[] | select(.name == $cluster).id' >/dev/null 2>&1
     then
-      <<<"$data_proj" jq -er --arg project_id "$project_id" '.[] | select(.id == $project_id)'
+      <<<"$data_proj" jq -er --arg project_id "$project_id" \
+        '.[] | select(.id == $project_id)'
       return
     fi
   done
@@ -354,6 +361,8 @@ get_kubeconfig() {
   RAW=1 get_request "v2/projects/${project_id}/clusters/${cluster_id}/kubeconfig"
 }
 
+# Shorthands
+
 token() {
   echo "$KKP_API_TOKEN"
 }
@@ -372,7 +381,8 @@ clusters() {
     local proj
     for proj in $(projects)
     do
-      get_clusters -n "$proj" | jq -er --arg proj "$proj" '.[] | .name + "\t[" + $proj + "]"'
+      get_clusters -n "$proj" | \
+        jq -er --arg proj "$proj" '.[] | .name + "\t[" + $proj + "]"'
     done | sort | column -t
   fi
 }
@@ -412,7 +422,6 @@ all_kubeconfigs() {
     done
   done
 }
-
 
 # kubectl command via KKP
 kubectl() {
