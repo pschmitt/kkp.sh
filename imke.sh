@@ -2,7 +2,7 @@
 
 translate_vars() {
   local var vname
-  local -a vars=(USERNAME PASSWORD PROJECT CLUSTER)
+  local -a vars=(TOKEN USERNAME PASSWORD PROJECT CLUSTER)
 
   for var in "${vars[@]}"
   do
