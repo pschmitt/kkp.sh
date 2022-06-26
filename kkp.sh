@@ -503,6 +503,15 @@ clusters() {
   } | column -t
 }
 
+kubeconfig_smart_edit() {
+  local prefix="$1"
+  local cluster_id="$2"
+  local cluster_name="$3"
+
+  sed "s/${cluster_id}/${prefix}${cluster_name}/g" | \
+  sed -r "s/(name|user): default/\1: ${prefix}${cluster_name}/g"
+}
+
 kubeconfig() {
   local cluster_name="${KKP_CLUSTER:-${1}}"
 
@@ -513,7 +522,7 @@ kubeconfig() {
   cluster_id="$(get_cluster_id "$project_id" "$cluster_name")"
 
   get_kubeconfig "$project_id" "$cluster_id" | \
-    sed "s/${cluster_id}/${cluster_name}/g" # replace cluster_id with cluster_name
+    kubeconfig_smart_edit "$prefix" "$cluster_id" "$cluster_name"
 }
 
 all_kubeconfigs() {
@@ -531,10 +540,8 @@ all_kubeconfigs() {
     do
       cluster_name="$(get_cluster_name "$project_id" "$cluster_id")"
       get_kubeconfig "$project_id" "$cluster_id" | \
-        sed "s/${cluster_id}/${prefix}${cluster_name}/g" | \
-        sed "s/name: default/name: ${prefix}${cluster_name}/g" | \
-        sed "s/user: default/user: ${prefix}${cluster_name}/g" > \
-        "${output_dir}/${cluster_name}.yaml"
+        kubeconfig_smart_edit "$prefix" "$cluster_id" "$cluster_name" > \
+          "${output_dir}/${cluster_name}.yaml"
     done
   done
 }
