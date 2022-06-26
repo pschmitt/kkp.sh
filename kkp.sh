@@ -600,9 +600,22 @@ then
   export KKP_CACHE_DIR
   trap 'trap_handler' EXIT INT
 
-  # Log in if no API token provided
-  if [[ -z "$KKP_API_TOKEN" ]]
+  if [[ -n "$KKP_API_TOKEN" ]]
   then
+    # Verify API token if provided
+    if ! whoami
+    then
+      echo_error "Invalid token provided."
+      exit 1
+    fi
+  else
+    # Log in if no API token provided
+    if [[ -z "$KKP_USERNAME" ]] || [[ -z "$KKP_PASSWORD" ]]
+    then
+      echo_error "Missing username or password."
+      exit 2
+    fi
+    fi
     if ! KKP_API_TOKEN="$(oidc_login "$KKP_USERNAME" "$KKP_PASSWORD")"
     then
       echo_error "Login failed! Host: $KKP_API_HOST Username: $KKP_USERNAME" >&2
