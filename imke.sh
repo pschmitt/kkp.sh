@@ -19,5 +19,6 @@ then
   export KKP_API_HOST=imke.cloud
   translate_vars
 
+  cd "$(cd "$(dirname "$0")" >/dev/null 2>&1; pwd -P)" || exit 9
   ./kkp.sh "$@"
 fi
