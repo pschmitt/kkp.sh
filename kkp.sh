@@ -41,6 +41,21 @@ get_available_cli_functions() {
     grep -vE "${ignored_funcs_str}" | sort
 }
 
+# Logging and console output
+echo_debug() {
+  [[ -z "$DEBUG" ]] && return
+  echo -e "\e[35m[DEBUG] $*\e[0m" >&2
+}
+
+echo_info() {
+  echo -e "\e[34m[INFO] $*\e[0m" >&2
+}
+
+echo_error() {
+  echo -e "\e[31m[ERROR] $*\e[0m" >&2
+}
+
+# curl wrapper, with caching
 curl() {
   local curl_cmd="curl ${*@Q}"
 
@@ -85,48 +100,40 @@ curl() {
   args_checksum="$(sha256sum <<< "${curl_args[*]}" | awk '{print $1}')"
   local cache_dir="${KKP_CACHE_DIR}/${args_checksum}"
 
-  if [[ -d "${cache_dir}" ]]
+  if [[ -d "${cache_dir}" ]] && [[ -r "${cache_dir}"/output ]]
   then
     echo_debug "Cache hit!"
     cat "${cache_dir}/output"
+
     if [[ -n "$curl_output_file" ]]
     then
       ln -sf "${cache_dir}/output2" "$curl_output_file" >&2
     fi
+
     return
   fi
 
-  # Below could be shortened with tee
   local curl_output
-  if curl_output=$(command curl "${args[@]}")
+  if curl_output="$(command curl "${args[@]}")"
   then
     mkdir -p "$cache_dir"
-    echo "$curl_output" | tee "$cache_dir/output"
+    tee "$cache_dir/output" <<< "$curl_output"
 
     # symlink curl's --output file to the file in our cache
     # the curl wrapper will then remove the symlink after reading its content
     if [[ -n "$curl_output_file" ]]
     then
-      cp "$curl_output_file" "${cache_dir}/output2"
-      ln -sf "${cache_dir}/output2" "$curl_output_file"
+      cp -f "$curl_output_file" "${cache_dir}/output2"
+      ln -sf "${cache_dir}/output2" "$curl_output_file" >&2
     fi
-  else
-    rm -rf "$cache_dir"
-    return 1
+
+    return
   fi
-}
 
-echo_debug() {
-  [[ -z "$DEBUG" ]] && return
-  echo -e "\e[35m[DEBUG] $*\e[0m" >&2
-}
-
-echo_info() {
-  echo -e "\e[34m[INFO] $*\e[0m" >&2
-}
-
-echo_error() {
-  echo -e "\e[31m[ERROR] $*\e[0m" >&2
+  echo "$curl_output"
+  # Invalidate cache since curl command failed
+  rm -rf "$cache_dir"
+  return 1
 }
 
 # API helper funcs
@@ -208,7 +215,7 @@ api_request() {
 
   case "$status_code" in
     401)
-      echo "Login failed! Please verify the provided credentials." >&2
+      echo_error "Auth failed! Please verify the provided credentials."
       return 1
       ;;
   esac
