@@ -16,10 +16,17 @@ usage() {
   echo "    --no-logout|-L             Do not invalidate token after exit"
   echo
   echo "ARGS:"
+  PREFIX="  - " get_available_cli_functions
+}
 
+get_available_cli_functions() {
   local ignored_funcs=(
+    "${FUNCNAME[0]}"
     usage
     curl
+    echo_
+    trap_handler
+    path_prepend # FIXME what is that even?
     generate_nonce
     api_request
     get_request
@@ -28,7 +35,9 @@ usage() {
   local ignored_funcs_str
   ignored_funcs_str="$(IFS='|'; echo "${ignored_funcs[*]}")"
 
-  typeset -F | awk '/^declare -f/ {print "  - " $NF}' | \
+  local prefix="${PREFIX:-"  - "}"
+
+  typeset -F | awk -v "prefix=$prefix" '/^declare -f/ {print prefix $NF}' | \
     grep -vE "${ignored_funcs_str}" | sort
 }
 
