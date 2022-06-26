@@ -7,19 +7,19 @@ usage() {
   echo
   echo "Flags:"
   echo "    --debug|-D                 Debug mode."
-  echo "    --token|-t TOKEN           Set API token       [\$KKP_API_TOKEN]"
-  echo "    --username|-u USERNAME     KKP Username        [\$KKP_API_USERNAME]"
-  echo "    --password|-p PASSWORD     KKP Password        [\$KKP_API_PASSSWORD]"
-  echo "    --host|-H HOST             KKP API host        [\$KKP_API_HOST]"
-  echo "    --project|-P PROJECT       Target KKP project  [\$KKP_PROJECT]"
-  echo "    --cluster|-c CLUSTER       Target KKP cluster  [\$KKP_CLUSTER]"
+  echo "    --token|-t      TOKEN      KKP API token       [\$KKP_API_TOKEN]"
+  echo "    --username|-u   USERNAME   KKP Username        [\$KKP_API_USERNAME]"
+  echo "    --password|-p   PASSWORD   KKP Password        [\$KKP_API_PASSSWORD]"
+  echo "    --host|-H       HOST       KKP API host        [\$KKP_API_HOST]"
+  echo "    --project|-P    PROJECT    Target KKP project  [\$KKP_PROJECT]"
+  echo "    --cluster|-c    CLUSTER    Target KKP cluster  [\$KKP_CLUSTER]"
   echo "    --no-logout|-L             Do not invalidate token after exit"
   echo
   echo "ARGS:"
-  PREFIX="  - " get_available_cli_functions
+  STR_PREFIX="  - " list_available_cli_functions
 }
 
-get_available_cli_functions() {
+list_available_cli_functions() {
   local ignored_funcs=(
     "${FUNCNAME[0]}"
     usage
@@ -35,7 +35,7 @@ get_available_cli_functions() {
   local ignored_funcs_str
   ignored_funcs_str="$(IFS='|'; echo "${ignored_funcs[*]}")"
 
-  local prefix="${PREFIX:-"  - "}"
+  local prefix="${STR_PREFIX:-""}"
 
   typeset -F | awk -v "prefix=$prefix" '/^declare -f/ {print prefix $NF}' | \
     grep -vE "${ignored_funcs_str}" | sort
@@ -611,6 +611,20 @@ then
   if [[ -z "$ACTION" ]]
   then
     echo_error "Missing action! (see ARGS)"
+    usage >&2
+    exit 2
+  fi
+
+  AVAILABLE_ACTIONS="$(list_available_cli_functions)"
+  if ! grep -q "^${ACTION}\$" <<< "${AVAILABLE_ACTIONS}"
+  then
+    ERROR="Unknown action: \"$ACTION\"."
+    if CLOSEST_ACTION="$(grep -m 1 "$ACTION" <<< "${AVAILABLE_ACTIONS}")"
+    then
+      ERROR="${ERROR} Did you mean \"$CLOSEST_ACTION\"?"
+    fi
+    echo_error "$ERROR"
+
     usage >&2
     exit 2
   fi
