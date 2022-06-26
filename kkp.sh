@@ -25,7 +25,8 @@ usage() {
     get_request
     post_request
   )
-  local ignored_funcs_str="$(IFS='|' ; echo "${ignored_funcs[*]}")"
+  local ignored_funcs_str
+  ignored_funcs_str="$(IFS='|'; echo "${ignored_funcs[*]}")"
 
   typeset -F | awk '/^declare -f/ {print "  - " $NF}' | \
     grep -vE "${ignored_funcs_str}" | sort
@@ -41,6 +42,7 @@ curl() {
     fi
     echo "[DEBUG] $curl_cmd" >&2
   fi
+
   command curl "$@"
 }
 
