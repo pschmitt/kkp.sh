@@ -608,12 +608,19 @@ then
 
   ACTION="$1"
 
-  # Invalidate token on exit, unless token output is explicitly requested or
-  # logout explicitly disabled
-  if [[ "$ACTION" == "token" ]]
+  if [[ -z "$ACTION" ]]
   then
-    NO_LOGOUT=1
+    echo_error "Missing action! (see ARGS)"
+    usage >&2
+    exit 2
   fi
+
+  case "$ACTION" in
+    token)
+      # Skip token invalidation when token is explictly requested
+      NO_LOGOUT=1
+      ;;
+  esac
 
   # Call command
   "$@"
