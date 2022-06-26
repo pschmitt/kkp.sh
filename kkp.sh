@@ -2,6 +2,35 @@
 
 # https://docs.kubermatic.com/kubermatic/v2.20/references/rest_api_reference/
 
+usage() {
+  echo "Usage: $(basename "$0") [--flags] ARGS"
+  echo
+  echo "Flags:"
+  echo "    --debug|-D                 Debug mode."
+  echo "    --token|-t TOKEN           Set API token       [\$KKP_API_TOKEN]"
+  echo "    --username|-u USERNAME     KKP Username        [\$KKP_API_USERNAME]"
+  echo "    --password|-p PASSWORD     KKP Password        [\$KKP_API_PASSSWORD]"
+  echo "    --host|-H HOST             KKP API host        [\$KKP_API_HOST]"
+  echo "    --project|-P PROJECT       Target KKP project  [\$KKP_PROJECT]"
+  echo "    --cluster|-c CLUSTER       Target KKP cluster  [\$KKP_CLUSTER]"
+  echo "    --no-logout|-L             Do not invalidate token after exit"
+  echo
+  echo "ARGS:"
+
+  local ignored_funcs=(
+    usage
+    curl
+    generate_nonce
+    api_request
+    get_request
+    post_request
+  )
+  local ignored_funcs_str="$(IFS='|' ; echo "${ignored_funcs[*]}")"
+
+  typeset -F | awk '/^declare -f/ {print "  - " $NF}' | \
+    grep -vE "${ignored_funcs_str}" | sort
+}
+
 curl() {
   if [[ -n "$DEBUG" ]]
   then
