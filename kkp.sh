@@ -480,18 +480,27 @@ projects() {
 
 clusters() {
   local project_name="${1:-$KKP_PROJECT}"
+  local jq_fmt='.[] | .id + "\t" + .name + "\t" + $proj + "\t" + .spec.version'
 
-  if [[ -n "$project_name" ]]
-  then
-    get_clusters -n "$project_name" | jq -er '.[].name'
-  else
-    local proj
-    for proj in $(projects)
-    do
-      get_clusters -n "$proj" | \
-        jq -er --arg proj "$proj" '.[] | .name + "\t[" + $proj + "]"'
-    done | sort | column -t
-  fi
+  {
+    if [[ -z "$NO_HEADER" ]]
+    then
+      echo -e "ID\tNAME\tPROJECT\tVERSION"
+    fi
+
+    if [[ -n "$project_name" ]]
+    then
+      get_clusters -n "$project_name" | \
+        jq -er --arg proj "$project_name" "$jq_fmt"
+    else
+      local proj
+        for proj in $(projects)
+        do
+          get_clusters -n "$proj" | \
+            jq -er --arg proj "$proj" "$jq_fmt"
+        done | sort
+    fi
+  } | column -t
 }
 
 kubeconfig() {
