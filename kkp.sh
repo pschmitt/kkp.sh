@@ -33,17 +33,91 @@ usage() {
 }
 
 curl() {
-  if [[ -n "$DEBUG" ]]
+  local curl_cmd="curl ${*@Q}"
+
+  if [[ -n "$KKP_PASSWORD" ]] && grep -q "$KKP_PASSWORD" <<< "$curl_cmd"
   then
-    local curl_cmd="curl ${*@Q}"
-    if grep -q "Authorization: Bearer" <<< "$curl_cmd"
-    then
-      curl_cmd="$(sed "s|${KKP_API_TOKEN}|**SECRET_TOKEN**|g" <<< "$curl_cmd")"
-    fi
-    echo "[DEBUG] $curl_cmd" >&2
+    curl_cmd="$(sed "s|${KKP_PASSWORD}|**PASSWORD**|g" <<< "$curl_cmd")"
   fi
 
-  command curl "$@"
+  if [[ -n "$KKP_API_TOKEN" ]] && grep -q "${KKP_API_TOKEN}" <<< "$curl_cmd"
+  then
+    curl_cmd="$(sed "s|${KKP_API_TOKEN}|**SECRET_TOKEN**|g" <<< "$curl_cmd")"
+  fi
+
+  echo_debug "$curl_cmd"
+
+  if [[ -n "$NO_CACHE" ]]
+  then
+    command curl "$@"
+    return "$?"
+  fi
+
+  local -a args=("$@")
+  local -a curl_args
+  local curl_output_file
+
+  while [[ -n "$*" ]]
+  do
+    case "$1" in
+      # pop out --output and its value since it changes every time
+      -o|--output)
+        curl_output_file="$2"
+        shift 2
+        ;;
+      *)
+        curl_args+=("$1")
+        shift
+        ;;
+    esac
+  done
+
+  local args_checksum
+  args_checksum="$(sha256sum <<< "${curl_args[*]}" | awk '{print $1}')"
+  local cache_dir="${KKP_CACHE_DIR}/${args_checksum}"
+
+  if [[ -d "${cache_dir}" ]]
+  then
+    echo_debug "Cache hit!"
+    cat "${cache_dir}/output"
+    if [[ -n "$curl_output_file" ]]
+    then
+      ln -sf "${cache_dir}/output2" "$curl_output_file" >&2
+    fi
+    return
+  fi
+
+  # Below could be shortened with tee
+  local curl_output
+  if curl_output=$(command curl "${args[@]}")
+  then
+    mkdir -p "$cache_dir"
+    echo "$curl_output" | tee "$cache_dir/output"
+
+    # symlink curl's --output file to the file in our cache
+    # the curl wrapper will then remove the symlink after reading its content
+    if [[ -n "$curl_output_file" ]]
+    then
+      cp "$curl_output_file" "${cache_dir}/output2"
+      ln -sf "${cache_dir}/output2" "$curl_output_file"
+    fi
+  else
+    rm -rf "$cache_dir"
+    return 1
+  fi
+}
+
+echo_debug() {
+  [[ -z "$DEBUG" ]] && return
+  echo -e "\e[35m[DEBUG] $*\e[0m" >&2
+}
+
+echo_info() {
+  echo -e "\e[34m[INFO] $*\e[0m" >&2
+}
+
+echo_error() {
+  echo -e "\e[31m[ERROR] $*\e[0m" >&2
 }
 
 # API helper funcs
@@ -70,14 +144,14 @@ oidc_login() {
   local init_url="${base_url}/dex/auth?response_type=id_token&client_id=kubermatic&redirect_uri=https://${api_host}/projects&scope=openid%20email%20profile%20groups&nonce=${nonce}"
 
   local login_endpoint
-  login_endpoint="$(curl -fsSL "$init_url" | \
+  login_endpoint="$(NO_CACHE=1 curl -fsSL "$init_url" | \
     sed -nr 's/.*<form .*action="([^"]+)".*/\1/p' | head -1)"
 
   local login_url
   login_url="${base_url}${login_endpoint}"
 
   local final_url
-  if ! final_url=$(curl -fsSL -o /dev/null -w '%{url_effective}' \
+  if ! final_url=$(NO_CACHE=1 curl -fsSL -o /dev/null -w '%{url_effective}' \
     -H 'Content-Type: application/x-www-form-urlencoded' \
     --data-urlencode "login=${username}" \
     --data-urlencode "password=${password}" \
@@ -114,7 +188,7 @@ api_request() {
   # shellcheck disable=2064
   trap "rm -f $output" EXIT
 
-  status_code="$(curl -fsSL -w "%{http_code}" -o "$output" \
+  status_code="$(curl -fsSL --write-out "%{http_code}" --output "$output" \
     -X "$method" \
     -H "accept: application/json" \
     "${extra_args[@]}" \
@@ -153,6 +227,7 @@ post_request() {
 # API functions
 
 logout() {
+  echo_debug "logout: Invalidating current API token"
   # The output of a successful logout is '{}'
   RAW=1 post_request "v1/me/logout" >/dev/null
 }
@@ -408,7 +483,7 @@ all_kubeconfigs() {
   local cluster_id project_id
   local cluster_name
 
-  echo "[INFO] kubeconfigs will be stored in ${output_dir}/"
+  echo_info "kubeconfigs will be stored in ${output_dir}/"
   mkdir -p "$output_dir"
 
   for project_id in $(get_projects | jq -er '.[].id')
@@ -434,17 +509,33 @@ kubectl() {
   KUBECONFIG='' command kubectl --kubeconfig <(echo "$kubeconfig_data") "$@"
 }
 
+trap_handler() {
+  if [[ -z "$NO_LOGOUT" ]]
+  then
+    logout
+  fi
+
+  echo_debug "Clearing KKP_CACHE_DIR"
+  rm -rf "$KKP_CACHE_DIR"
+}
+
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
 then
   set -o pipefail
 
-  while [[ -n "$*" ]]
+  for ARG in "$@"
   do
-    case "$1" in
-      help|h|-h|--help)
+    case "$ARG" in
+      help|h|-h|--help|-?)
         usage
         exit 0
         ;;
+    esac
+  done
+
+  while [[ -n "$*" ]]
+  do
+    case "$1" in
       --debug|-D)
         DEBUG=1
         shift
@@ -484,6 +575,11 @@ then
 
   # Default values
   KKP_API_HOST=${KKP_API_HOST:-imke.cloud}
+
+  KKP_CACHE_DIR="$(mktemp -d)"
+  export KKP_CACHE_DIR
+  trap 'trap_handler' EXIT INT
+
   # Log in if no API token provided
   if [[ -z "$KKP_API_TOKEN" ]]
   then
@@ -494,11 +590,13 @@ then
     fi
   fi
 
+  ACTION="$1"
+
   # Invalidate token on exit, unless token output is explicitly requested or
   # logout explicitly disabled
-  if [[ -z "$NO_LOGOUT" ]] && [[ "$1" != "token" ]]
+  if [[ "$ACTION" == "token" ]]
   then
-    trap logout EXIT
+    NO_LOGOUT=1
   fi
 
   # Call command
