@@ -166,7 +166,7 @@ oidc_login() {
     --data-urlencode "password=${password}" \
     "$login_url")
   then
-    echo "OIDC Login failed." >&2
+    echo_error "OIDC Login failed." >&2
     return 1
   fi
 
@@ -519,7 +519,7 @@ kubectl() {
 }
 
 trap_handler() {
-  if [[ -z "$NO_LOGOUT" ]]
+  if [[ -n "$KKP_API_TOKEN" ]] && [[ -z "$NO_LOGOUT" ]]
   then
     logout
   fi
@@ -594,7 +594,7 @@ then
   then
     if ! KKP_API_TOKEN="$(oidc_login "$KKP_USERNAME" "$KKP_PASSWORD")"
     then
-      echo "Login failed! Host: $KKP_API_HOST Username: $KKP_USERNAME" >&2
+      echo_error "Login failed! Host: $KKP_API_HOST Username: $KKP_USERNAME" >&2
       exit 1
     fi
   fi
