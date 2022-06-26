@@ -526,7 +526,7 @@ then
   for ARG in "$@"
   do
     case "$ARG" in
-      help|h|-h|--help|-?)
+      help|h|-h|--help|-\?)
         usage
         exit 0
         ;;
