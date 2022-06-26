@@ -242,6 +242,10 @@ post_request() {
 
 # API functions
 
+whoami() {
+  get_request "v1/me"
+}
+
 logout() {
   echo_debug "logout: Invalidating current API token"
   # The output of a successful logout is '{}'
