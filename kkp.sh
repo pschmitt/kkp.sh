@@ -615,7 +615,6 @@ then
       echo_error "Missing username or password."
       exit 2
     fi
-    fi
     if ! KKP_API_TOKEN="$(oidc_login "$KKP_USERNAME" "$KKP_PASSWORD")"
     then
       echo_error "Login failed! Host: $KKP_API_HOST Username: $KKP_USERNAME" >&2
