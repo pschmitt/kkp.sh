@@ -267,12 +267,22 @@ get_clusters() {
 
   case "$1" in
     -n|--name)
-      project_id="$(get_project_id "$2")"
+      if ! project_id="$(get_project_id "$2")"
+      then
+        echo_error "Failed to determine project id for $2"
+        return 1
+      fi
       ;;
     *)
       project_id="$1"
       ;;
   esac
+
+  if [[ -z "$project_id" ]]
+  then
+    echo_error "${FUNCNAME[0]}: Missing project ID"
+    return 1
+  fi
 
   get_request "v1/projects/${project_id}/clusters"
 }
@@ -485,7 +495,7 @@ clusters() {
 }
 
 kubeconfig() {
-  local cluster_name="${KKP_CLUSTER}"
+  local cluster_name="${KKP_CLUSTER:-${1}}"
 
   local project_id
   project_id=$(get_cluster_project_id "$cluster_name")
@@ -623,6 +633,7 @@ then
   fi
 
   ACTION="$1"
+  shift
 
   if [[ -z "$ACTION" ]]
   then
@@ -634,15 +645,21 @@ then
   AVAILABLE_ACTIONS="$(list_available_cli_functions)"
   if ! grep -q "^${ACTION}\$" <<< "${AVAILABLE_ACTIONS}"
   then
-    ERROR="Unknown action: \"$ACTION\"."
-    if CLOSEST_ACTION="$(grep -m 1 "$ACTION" <<< "${AVAILABLE_ACTIONS}")"
+    # Allow get-clusters instead of get_clusters (notice the '_' vs '-')
+    if grep -q "^${ACTION//-/_}\$" <<< "${AVAILABLE_ACTIONS}"
     then
-      ERROR="${ERROR} Did you mean \"$CLOSEST_ACTION\"?"
-    fi
-    echo_error "$ERROR"
+      ACTION="${ACTION//-/_}"
+    else
+      ERROR="Unknown action: \"$ACTION\"."
+      if CLOSEST_ACTION="$(grep -m 1 "$ACTION" <<< "${AVAILABLE_ACTIONS}")"
+      then
+        ERROR="${ERROR} Did you mean \"$CLOSEST_ACTION\"?"
+      fi
+      echo_error "$ERROR"
 
-    usage >&2
-    exit 2
+      usage >&2
+      exit 2
+    fi
   fi
 
   case "$ACTION" in
@@ -653,5 +670,5 @@ then
   esac
 
   # Call command
-  "$@"
+  "$ACTION" "$@"
 fi
