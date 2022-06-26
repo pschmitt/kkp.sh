@@ -569,19 +569,14 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
 then
   set -o pipefail
 
-  for ARG in "$@"
+  NEW_ARGS=()
+  while [[ $# -gt 0 ]]
   do
-    case "$ARG" in
+    case "$1" in
       help|h|-h|--help|-\?)
         usage
         exit 0
         ;;
-    esac
-  done
-
-  while [[ -n "$*" ]]
-  do
-    case "$1" in
       --debug|-D)
         DEBUG=1
         shift
@@ -612,12 +607,17 @@ then
         ;;
       --keep|--stay-alive|--no-logout|-L)
         NO_LOGOUT=1
+        shift
         ;;
       *)
-        break
+        NEW_ARGS+=("$1")
+        shift
         ;;
     esac
   done
+
+  set -- "${NEW_ARGS[@]}"
+  echo_debug "New args: ${NEW_ARGS[*]}"
 
   # Default values
   KKP_API_HOST=${KKP_API_HOST:-imke.cloud}
