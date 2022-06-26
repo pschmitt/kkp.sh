@@ -526,7 +526,7 @@ kubeconfig() {
 }
 
 all_kubeconfigs() {
-  local output_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/kube/kkp"
+  local output_dir="${KKP_KUBECONFIG_DIR:-${XDG_CONFIG_HOME:-${HOME}/.config}/kube/kkp}"
   local prefix="${KKP_KUBECONFIG_PREFIX:-kkp-}"
   local cluster_id project_id
   local cluster_name
