@@ -147,6 +147,83 @@ get_clusters() {
   get_request "v1/projects/${project_id}/clusters"
 }
 
+show_cluster() {
+  local project_id
+  local cluster_id
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      cluster_id="$(get_cluster_id "$project_id" "$3")"
+      ;;
+    *)
+      project_id="$1"
+      cluster_id="$2"
+      ;;
+  esac
+
+  get_request "v2/projects/${project_id}/clusters/${cluster_id}"
+}
+
+get_machinedeployments() {
+  local project_id
+  local cluster_id
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      cluster_id="$(get_cluster_id "$project_id" "$3")"
+      ;;
+    *)
+      project_id="$1"
+      cluster_id="$2"
+      ;;
+  esac
+
+  get_request "v2/projects/${project_id}/clusters/${cluster_id}/machinedeployments"
+}
+
+get_machinedeployment_id() {
+  local project_id cluster_id machinedeploy_name
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      cluster_id="$(get_cluster_id "$project_id" "$3")"
+      machinedeploy_name="$4"
+      ;;
+    *)
+      project_id="$1"
+      cluster_id="$2"
+      machinedeploy_name="$3"
+      ;;
+  esac
+
+  get_machinedeployments "$project_id" "$cluster_id" "$machinedeploy_name" | \
+    jq -er --arg name "$machinedeploy_name" '.[] | select(.name == $name).id'
+}
+
+show_machinedeployment() {
+  local project_id
+  local cluster_id
+  local machinedeploy_id
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      cluster_id="$(get_cluster_id "$project_id" "$3")"
+      machinedeploy_id="$(get_machinedeployment_id "$project_id" "$cluster_id" "$4")"
+      ;;
+    *)
+      project_id="$1"
+      cluster_id="$2"
+      machinedeploy_id="$3"
+      ;;
+  esac
+
+  get_request "v2/projects/${project_id}/clusters/${cluster_id}/machinedeployments/${machinedeploy_id}"
+}
+
 get_cluster_id() {
   local project_id cluster_name
 
@@ -207,6 +284,24 @@ get_cluster_project_id() {
 
 get_cluster_project_name() {
   get_cluster_project "$@" | jq -er '.name'
+}
+
+get_cluster_machinedeployments() {
+  local project_id cluster_id
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      cluster_id="$3"
+      ;;
+    *)
+      project_id="$1"
+      cluster_id="$2"
+      ;;
+  esac
+
+  get_clusters "$project_id" | \
+    jq -er --arg id "$cluster_id" '.[] | select(.id == $id).name'
 }
 
 get_kubeconfig() {
