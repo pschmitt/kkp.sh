@@ -569,6 +569,12 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
 then
   set -o pipefail
 
+  if [[ "$#" -eq 0 ]]
+  then
+    usage >&2
+    exit 2
+  fi
+
   NEW_ARGS=()
   while [[ $# -gt 0 ]]
   do
