@@ -138,7 +138,7 @@ curl() {
 }
 
 check_args_project() {
-  local project="$1"
+  local project="${1:-${KKP_PROJECT}}"
 
   if [[ -z "$project" ]]
   then
@@ -152,14 +152,15 @@ check_args_project() {
 }
 
 check_args_project_cluster() {
-  local project="$1"
+  local project="${1:-${KKP_PROJECT}}"
+  local cluster="${2:-${KKP_CLUSTER}}"
 
   if ! check_args_project "$project"
   then
     return 1
   fi
 
-  if [[ -z "$2" ]]
+  if [[ -z "$cluster" ]]
   then
     echo_error "Missing cluster ID or name"
     {
