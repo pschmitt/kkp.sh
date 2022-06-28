@@ -364,6 +364,36 @@ show_machinedeployment() {
   get_request "v2/projects/${project_id}/clusters/${cluster_id}/machinedeployments/${machinedeploy_id}"
 }
 
+machinedeployment_restart() {
+  local project_id
+  local cluster_id
+  local machinedeploy_id
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      cluster_id="$(get_cluster_id "$project_id" "$3")"
+      machinedeploy_id="$(get_machinedeployment_id "$project_id" "$cluster_id" "$4")"
+      ;;
+    *)
+      project_id="$1"
+      cluster_id="$2"
+      machinedeploy_id="$3"
+      ;;
+  esac
+
+  if [[ -z "$machinedeploy_id" ]]
+  then
+    if ! machinedeploy_id="$(get_machinedeployments "$project_id" "$cluster_id" | jq -er '.[0].id')"
+    then
+      echo_error "No machine deployment found for ${cluster_id} [${project_id}]"
+      return 2
+    fi
+  fi
+
+  post_request "v2/projects/${project_id}/clusters/${cluster_id}/machinedeployments/${machinedeploy_id}/restart"
+}
+
 get_cluster_id() {
   local project_id cluster_name
 
