@@ -789,7 +789,7 @@ then
           ACTION="${ACTION//-/_}"
         else
           ERROR="Unknown action: \"$ACTION\"."
-          if CLOSEST_ACTION="$(grep -m 1 "$ACTION" <<< "${AVAILABLE_ACTIONS}")"
+          if CLOSEST_ACTION="$(grep -m 1 "${ACTION:0:3}" <<< "${AVAILABLE_ACTIONS}")"
           then
             ERROR="${ERROR} Did you mean \"$CLOSEST_ACTION\"?"
           fi
