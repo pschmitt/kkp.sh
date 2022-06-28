@@ -31,6 +31,7 @@ list_available_cli_functions() {
     api_request
     get_request
     post_request
+    check_
   )
   local ignored_funcs_str
   ignored_funcs_str="$(IFS='|'; echo "${ignored_funcs[*]}")"
@@ -134,6 +135,39 @@ curl() {
   # Invalidate cache since curl command failed
   rm -rf "$cache_dir"
   return 1
+}
+
+check_args_project() {
+  local project="$1"
+
+  if [[ -z "$project" ]]
+  then
+    echo_error "Missing project ID or name"
+    {
+      echo "Available projects:"
+      projects
+    } >&2
+    return 1
+  fi
+}
+
+check_args_project_cluster() {
+  local project="$1"
+
+  if ! check_args_project "$project"
+  then
+    return 1
+  fi
+
+  if [[ -z "$2" ]]
+  then
+    echo_error "Missing cluster ID or name"
+    {
+      echo "Available clusters for $project:"
+      KKP_PROJECT="$project" clusters
+    } >&2
+    return 1
+  fi
 }
 
 # API helper funcs
@@ -308,6 +342,8 @@ show_cluster() {
 get_machinedeployments() {
   local project_id
   local cluster_id
+
+  check_args_project_cluster "$1" "$2" || return 1
 
   case "$1" in
     -n|--name)
@@ -505,9 +541,17 @@ token() {
 }
 
 projects() {
-  get_projects | jq -er '.[].name' | sort
+  local jq_fmt='.[] | .id + "\t" + .name + "\t"'
+  {
+    if [[ -z "$NO_HEADER" ]]
+    then
+      echo -e "ID\tPROJECT"
+    fi
+    get_projects | jq -er "$jq_fmt" | sort
+  } | column -t
 }
 
+# shellcheck disable=2120
 clusters() {
   local project_name="${1:-$KKP_PROJECT}"
   local jq_fmt='.[] | .id + "\t" + .name + "\t" + $proj + "\t" + .spec.version'
@@ -524,11 +568,31 @@ clusters() {
         jq -er --arg proj "$project_name" "$jq_fmt"
     else
       local proj
-        for proj in $(projects)
-        do
-          get_clusters -n "$proj" | \
-            jq -er --arg proj "$proj" "$jq_fmt"
-        done | sort
+      for proj in $(get_projects | jq -er '.[].name')
+      do
+        get_clusters -n "$proj" | \
+          jq -er --arg proj "$proj" "$jq_fmt"
+      done | sort
+    fi
+  } | column -t
+}
+
+machinedeployments() {
+  local project_name="${1:-$KKP_PROJECT}"
+  local cluster_name="${2:-$KKP_CLUSTER}"
+  local jq_fmt='.[] | "\(.id)\t\(.name)\t\(.spec.template.versions.kubelet)\t\(.spec.template.cloud.openstack.flavor)\t\(.spec.template.cloud.openstack.diskSize)GB\t\(.status.readyReplicas)/\(.status.readyReplicas)"'
+
+  {
+    if [[ -z "$NO_HEADER" ]]
+    then
+      echo -e "ID\tNAME\tVERSION\tFLAVOR\tDISK\tREPLICAS"
+    fi
+
+    if [[ -n "$project_name" ]]
+    then
+      get_machinedeployments -n "$project_name" "$cluster_name" | \
+        jq -er --arg proj "$project_name" --arg cluster "$cluster_name" \
+          "$jq_fmt"
     fi
   } | column -t
 }
@@ -694,30 +758,47 @@ then
     exit 2
   fi
 
-  AVAILABLE_ACTIONS="$(list_available_cli_functions)"
-  if ! grep -q "^${ACTION}\$" <<< "${AVAILABLE_ACTIONS}"
-  then
-    # Allow get-clusters instead of get_clusters (notice the '_' vs '-')
-    if grep -q "^${ACTION//-/_}\$" <<< "${AVAILABLE_ACTIONS}"
-    then
-      ACTION="${ACTION//-/_}"
-    else
-      ERROR="Unknown action: \"$ACTION\"."
-      if CLOSEST_ACTION="$(grep -m 1 "$ACTION" <<< "${AVAILABLE_ACTIONS}")"
-      then
-        ERROR="${ERROR} Did you mean \"$CLOSEST_ACTION\"?"
-      fi
-      echo_error "$ERROR"
-
-      usage >&2
-      exit 2
-    fi
-  fi
-
   case "$ACTION" in
-    token)
+    token|tk|login|oidc)
       # Skip token invalidation when token is explictly requested
+      ACTION=token
       NO_LOGOUT=1
+      ;;
+    clusters|cl)
+      ACTION=clusters
+      ;;
+    project|pro*)
+      ACTION=projects
+      ;;
+    machined*|md*)
+      ACTION=machinedeployments
+      ;;
+    kubeconfig|kconfig)
+      ACTION=kubeconfig
+      ;;
+    kubectl|kexec|ke)
+      ACTION=kubectl
+      ;;
+    *)
+      AVAILABLE_ACTIONS="$(list_available_cli_functions)"
+      if ! grep -q "^${ACTION}\$" <<< "${AVAILABLE_ACTIONS}"
+      then
+        # Allow get-clusters instead of get_clusters (notice the '_' vs '-')
+        if grep -q "^${ACTION//-/_}\$" <<< "${AVAILABLE_ACTIONS}"
+        then
+          ACTION="${ACTION//-/_}"
+        else
+          ERROR="Unknown action: \"$ACTION\"."
+          if CLOSEST_ACTION="$(grep -m 1 "$ACTION" <<< "${AVAILABLE_ACTIONS}")"
+          then
+            ERROR="${ERROR} Did you mean \"$CLOSEST_ACTION\"?"
+          fi
+          echo_error "$ERROR"
+
+          usage >&2
+          exit 2
+        fi
+      fi
       ;;
   esac
 
