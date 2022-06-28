@@ -344,7 +344,7 @@ get_machinedeployments() {
   local project_id
   local cluster_id
 
-  check_args_project_cluster "$1" "$2" || return 1
+  check_args_project_cluster "$1" "$2" || return 2
 
   case "$1" in
     -n|--name)
@@ -582,6 +582,8 @@ machinedeployments() {
   local project_name="${1:-$KKP_PROJECT}"
   local cluster_name="${2:-$KKP_CLUSTER}"
   local jq_fmt='.[] | "\(.id)\t\(.name)\t\(.spec.template.versions.kubelet)\t\(.spec.template.cloud.openstack.flavor)\t\(.spec.template.cloud.openstack.diskSize)GB\t\(.status.readyReplicas)/\(.status.readyReplicas)"'
+
+  check_args_project_cluster "$project_name" "$cluster_name" || return 2
 
   {
     if [[ -z "$NO_HEADER" ]]
