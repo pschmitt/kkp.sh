@@ -171,6 +171,32 @@ check_args_project_cluster() {
   fi
 }
 
+guess_cluster() {
+  local name_or_id="$1"
+  local proj
+  local cluster_data
+
+  cluster_data="$( (
+    for proj in $(get_projects | jq -er '.[].name')
+    do
+      (
+        get_clusters -n "$proj" | \
+          jq -er ".[]"
+      )&
+    done
+  ); wait)"
+
+  local res
+  if ! res="$(jq -er --arg x "$name_or_id" \
+    '[select(.id == $x or (.name | test($x)))] | select(length > 0)[0]' \
+       <<< "$cluster_data")"
+  then
+    return 1
+  fi
+
+  echo "$res"
+}
+
 # API helper funcs
 
 generate_nonce() {
