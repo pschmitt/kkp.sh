@@ -571,9 +571,12 @@ clusters() {
       local proj
       for proj in $(get_projects | jq -er '.[].name')
       do
-        get_clusters -n "$proj" | \
-          jq -er --arg proj "$proj" "$jq_fmt"
+        (
+          get_clusters -n "$proj" | \
+            jq -er --arg proj "$proj" "$jq_fmt"
+        )&
       done | sort
+      wait
     fi
   } | column -t
 }
