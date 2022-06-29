@@ -805,6 +805,9 @@ then
     machined*|md*)
       ACTION=machinedeployments
       ;;
+    restart|roll)
+      ACTION=machinedeployment_restart
+      ;;
     kubeconfig|kconfig)
       ACTION=kubeconfig
       ;;
