@@ -173,6 +173,13 @@ check_args_project_cluster() {
   fi
 }
 
+guess_project() {
+  local name_or_id="$1"
+
+  get_projects | \
+    jq -er --arg x "$name_or_id" '.[] | select(.id == $x or (.name | test($x)))'
+}
+
 guess_cluster() {
   local name_or_id="$1"
   local proj
@@ -279,6 +286,10 @@ api_request() {
   case "$status_code" in
     401)
       echo_error "Auth failed! Please verify the provided credentials."
+      return 1
+      ;;
+    404)
+      echo_error "No such API object"
       return 1
       ;;
   esac
