@@ -1,0 +1,81 @@
+#compdef kkp.sh imke.sh kkp imke
+
+setopt localoptions warncreateglobal typesetsilent
+
+_kkp.sh() {
+  local curcontext="$curcontext"
+  local ret=1
+  local state
+
+  _arguments -C \
+    '1: :->command'\
+    '*: :->argument' && ret=0
+
+  case "$state" in
+    command)
+      local -a commands
+      commands=(
+        projects:"List projects"
+        clusters:"List clusters"
+        kubectl:"Execute an arbitrary kubectl command against a cluster"
+        all-kubeconfigs:"Fetch all available kubeconfigs"
+        help:"Help"
+      )
+
+      _describe -t commands "kkp.sh command" commands && ret=0
+      ;;
+
+    argument)
+      case $words[2] in
+        help)
+          _message "Display help message" && ret=0
+          ;;
+        *)
+          local -a optsflags=(
+            --cluster:"Name of the target cluster"
+            --project:"Name of the target project"
+            --username:"Username"
+            --password:"Password"
+          )
+          local -a nooptflags=(
+            --debug:"Debug mode"
+          )
+
+          local -a all_flags=($optflags $nooptflags)
+
+          local f
+          local w
+          local desc
+          local flag
+
+          for w in "$words[@]"
+          do
+            for f in "$all_flags[@]"
+            do
+              if [[ "${f}" =~ "^${w}:" ]]
+              then
+                flag=("${(@s/:/)f}")
+                desc="$flag[2]"
+                all_flags=(${all_flags#*:$desc})
+                break
+              fi
+            done
+          done
+
+          _alternative \
+            'opts:List flags:(($all_flags))' && \
+            ret=0
+          # if [[ $#words -eq 3 ]]
+          # then
+          #   _alternative \
+          #     'opts:List flags:(($flags))' && \
+          #     ret=0
+          # fi
+          ;;
+      esac
+  esac
+
+  return $ret
+}
+
+_kkp.sh "$@"
