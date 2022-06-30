@@ -635,7 +635,7 @@ kubeconfig_smart_edit() {
   local cluster_name="$3"
 
   sed "s/${cluster_id}/${prefix}${cluster_name}/g" | \
-  sed -r "s/(name|user): default/\1: ${prefix}${cluster_name}/g"
+  sed -r "s/(name|user|current-context): default/\1: ${prefix}${cluster_name}/g"
 }
 
 kubeconfig() {
