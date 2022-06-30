@@ -664,17 +664,21 @@ all_kubeconfigs() {
 
   for project_id in $(get_projects | jq -er '.[].id')
   do
-    for cluster_id in $(get_clusters "$project_id" | jq -er '.[].id')
-    do
-      (
-        cluster_name="$(get_cluster_name "$project_id" "$cluster_id")"
-        get_kubeconfig "$project_id" "$cluster_id" | \
-          kubeconfig_smart_edit "$prefix" "$cluster_id" "$cluster_name" > \
-            "${output_dir}/${cluster_name}.yaml"
-      )&
-    done
-    wait
+    (
+      for cluster_id in $(get_clusters "$project_id" | jq -er '.[].id')
+      do
+        (
+          cluster_name="$(get_cluster_name "$project_id" "$cluster_id")"
+          get_kubeconfig "$project_id" "$cluster_id" | \
+            kubeconfig_smart_edit "$prefix" "$cluster_id" "$cluster_name" > \
+              "${output_dir}/${cluster_name}.yaml"
+        )&
+      done
+      wait
+    )&
   done
+
+  wait
 }
 
 # kubectl command via KKP
