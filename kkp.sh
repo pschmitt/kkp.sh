@@ -32,6 +32,8 @@ list_available_cli_functions() {
     get_request
     post_request
     check_
+    kubeconfig_smart_edit
+    guess_
   )
   local ignored_funcs_str
   ignored_funcs_str="$(IFS='|'; echo "${ignored_funcs[*]}")"
