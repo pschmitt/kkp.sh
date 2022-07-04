@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 
 translate_vars() {
-  local var vname
+  local alt var vname
+  local -a altnames=(IMKE GKS)
   local -a vars=(TOKEN USERNAME PASSWORD PROJECT CLUSTER)
 
-  for var in "${vars[@]}"
+  for alt in "${altnames[@]}"
   do
-    vname="IMKE_${var}"
-    if [[ -n "${!vname}" ]]
-    then
-      export KKP_${var}="${!vname}"
-    fi
+    for var in "${vars[@]}"
+    do
+      vname="${alt}_${var}"
+      if [[ -n "${!vname}" ]]
+      then
+        export KKP_${var}="${!vname}"
+      fi
+    done
   done
 }
 
