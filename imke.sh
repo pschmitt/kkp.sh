@@ -16,7 +16,7 @@ translate_vars() {
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
 then
-  export KKP_API_HOST=imke.cloud
+  export KKP_API_HOST=gks.gec.io
   translate_vars
 
   cd "$(cd "$(dirname "$0")" >/dev/null 2>&1; pwd -P)" || exit 9
