@@ -683,7 +683,7 @@ machinedeployments() {
   fi
 
   local res project_id cluster_id
-  res="$(guess_cluster_project_ids $cluster_name $project_name)"
+  res="$(guess_cluster_project_ids $project_name $cluster_name)"
   project_id=${res// *}
   cluster_id=${res//* }
 
