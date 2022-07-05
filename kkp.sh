@@ -625,7 +625,12 @@ clusters() {
 machinedeployments() {
   local project_name="${1:-$KKP_PROJECT}"
   local cluster_name="${2:-$KKP_CLUSTER}"
-  local jq_fmt='.[] | "\(.id)\t\(.name)\t\(.spec.template.versions.kubelet)\t\(.spec.template.cloud.openstack.flavor)\t\(.spec.template.cloud.openstack.diskSize // "N/A")\t\(.status.readyReplicas)/\(.status.readyReplicas)"'
+  local jq_fmt='.[] |
+    "\(.id)\t\(.name)\t" +
+    "\(.spec.template.versions.kubelet)\t" +
+    "\(.spec.template.cloud.openstack.flavor)\t" +
+    "\(.spec.template.cloud.openstack.diskSize // "N/A")\t" +
+    "\(.status.readyReplicas)/\(.status.readyReplicas)"'
 
   check_args_project_cluster "$project_name" "$cluster_name" || return 2
 
