@@ -177,7 +177,7 @@ guess_project() {
   local name_or_id="$1"
 
   get_projects | \
-    jq -er --arg x "$name_or_id" '.[] | select(.id == $x or (.name | test($x)))'
+    jq -er --arg x "$name_or_id" '.[] | select(.id == $x or (.name | test($x; "i")))'
 }
 
 get_all_cluster_data() {
@@ -219,7 +219,7 @@ guess_cluster() {
 
   local res
   if ! res="$(jq -er --arg x "$name_or_id" \
-    '[select(.id == $x or (.name | test($x)))] | select(length > 0)[0]' \
+    '[select(.id == $x or (.name | test($x; "i")))] | select(length > 0)[0]' \
        <<< "$cluster_data")"
   then
     return 1
