@@ -201,7 +201,7 @@ get_all_cluster_data() {
 }
 
 guess_cluster() {
-  local name_or_id="$1"
+  local name_or_id
   local cluster_data
 
   if [[ "$#" -eq 1 ]]
@@ -237,7 +237,7 @@ guess_cluster_project_ids() {
     name_or_id="$1"
   elif [[ "$#" -gt 1 ]]
   then
-    project="$1"
+    project="$(guess_project "$1" | jq -er .id)"
     name_or_id="$2"
   fi
 
