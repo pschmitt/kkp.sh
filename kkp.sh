@@ -598,8 +598,8 @@ projects() {
     then
       echo -e "ID\tPROJECT"
     fi
-    get_projects | jq -er "$jq_fmt" | sort
-  } | column -t
+    get_projects | jq -er "$jq_fmt" | sort --key 2
+  } | column --table --separator $'\t'
 }
 
 # shellcheck disable=2120
