@@ -221,7 +221,7 @@ generate_nonce() {
 
 oidc_login() {
   local username="$1" password="$2"
-  local api_host=${KKP_API_HOST:-imke.cloud}
+  local api_host=${KKP_API_HOST:-gks.gec.io}
 
   local base_url="https://dex.${api_host}"
   local nonce
@@ -261,7 +261,7 @@ api_request() {
   local endpoint="${2}"
   shift 2
 
-  local api_host=${KKP_API_HOST:-imke.cloud}
+  local api_host=${KKP_API_HOST:-gks.gec.io}
 
   local -a extra_args
   if [[ -n "$KKP_API_TOKEN" ]]
@@ -772,7 +772,7 @@ then
   echo_debug "New args: ${NEW_ARGS[*]}"
 
   # Default values
-  KKP_API_HOST=${KKP_API_HOST:-imke.cloud}
+  KKP_API_HOST=${KKP_API_HOST:-gks.gec.io}
 
   KKP_CACHE_DIR="$(mktemp -d)"
   export KKP_CACHE_DIR
