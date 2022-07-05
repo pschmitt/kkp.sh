@@ -185,12 +185,13 @@ get_all_cluster_data() {
   cache_dir="${KKP_CACHE_DIR}/clusters"
   mkdir -p "$cache_dir"
 
-  for proj in $(get_projects | jq -er '.[].id')
+  local project_id
+  for project_id in $(get_projects | jq -er '.[].id')
   do
     (
-      get_clusters "$proj" | \
-        jq -er --arg proj "$proj" '.[] + {"project": $proj}' \
-        > "${cache_dir}/${proj}.json"
+      get_clusters "$project_id" | \
+        jq -er --arg project_id "$project_id" '.[] + {"project": $project_id}' \
+        > "${cache_dir}/${project_id}.json"
     )&
   done
   wait
@@ -201,10 +202,20 @@ get_all_cluster_data() {
 
 guess_cluster() {
   local name_or_id="$1"
-  local proj
   local cluster_data
 
-  cluster_data="$(get_all_cluster_data)"
+  if [[ "$#" -eq 1 ]]
+  then
+    name_or_id="$1"
+    cluster_data="$(get_all_cluster_data)"
+  elif [[ "$#" -gt 1 ]]
+  then
+    local project_id="$1"
+    name_or_id="$2"
+
+    cluster_data="$(get_clusters "$project_id" | \
+      jq -er --arg project_id "$project_id" '.[] + {"project": $project_id}')"
+  fi
 
   local res
   if ! res="$(jq -er --arg x "$name_or_id" \
@@ -215,6 +226,28 @@ guess_cluster() {
   fi
 
   echo "$res"
+}
+
+guess_cluster_project_ids() {
+  local project
+  local name_or_id
+
+  if [[ "$#" -eq 1 ]]
+  then
+    name_or_id="$1"
+  elif [[ "$#" -gt 1 ]]
+  then
+    project="$1"
+    name_or_id="$2"
+  fi
+
+  if [[ -z "$name_or_id" ]]
+  then
+    echo_error "Missing name or ID"
+    return 1
+  fi
+
+  guess_cluster $project "$name_or_id" | jq -er '.project + " " + .id'
 }
 
 # API helper funcs
@@ -643,7 +676,16 @@ machinedeployments() {
     "\(.spec.template.cloud.openstack.diskSize // "N/A")\t" +
     "\(.status.readyReplicas)/\(.status.readyReplicas)"'
 
-  check_args_project_cluster "$project_name" "$cluster_name" || return 2
+  if [[ -z "$project_name" ]] && [[ -z "$cluster_name" ]]
+  then
+    echo_error "Missing project name and/or cluster name"
+    return 2
+  fi
+
+  local res project_id cluster_id
+  res="$(guess_cluster_project_ids $cluster_name $project_name)"
+  project_id=${res// *}
+  cluster_id=${res//* }
 
   {
     if [[ -z "$NO_HEADER" ]]
@@ -651,12 +693,9 @@ machinedeployments() {
       echo -e "ID\tNAME\tVERSION\tFLAVOR\tDISK\tREPLICAS"
     fi
 
-    if [[ -n "$project_name" ]]
-    then
-      get_machinedeployments -n "$project_name" "$cluster_name" | \
-        jq -er --arg proj "$project_name" --arg cluster "$cluster_name" \
-          "$jq_fmt"
-    fi
+    get_machinedeployments "$project_id" "$cluster_id" | \
+      jq -er --arg proj "$project_id" --arg cluster "$cluster_id" \
+        "$jq_fmt"
   } | column --table --separator $'\t'
 }
 
