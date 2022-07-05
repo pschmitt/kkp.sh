@@ -594,12 +594,14 @@ projects() {
 # shellcheck disable=2120
 clusters() {
   local project_name="${1:-$KKP_PROJECT}"
-  local jq_fmt='.[] | .id + "\t" + .name + "\t" + $proj + "\t" + .spec.version + "\t" + (.spec.cniPlugin.type // "??") + "\t" + (.spec.cniPlugin.version // "??")'
+  local jq_fmt='.[] |
+    .id + "\t" + .name + "\t" + $proj + "\t" + .spec.version + "\t" +
+    (.spec.cniPlugin.type // "??") + " (" + (.spec.cniPlugin.version // "") + ")"'
 
   {
     if [[ -z "$NO_HEADER" ]]
     then
-      echo -e "ID\tNAME\tPROJECT\tK8S\tCNI\tCNI_VERSION"
+      echo -e "ID\tNAME\tPROJECT\tK8S\tCNI"
     fi
 
     if [[ -n "$project_name" ]]
@@ -617,7 +619,7 @@ clusters() {
       done | sort
       wait
     fi
-  } | column -t
+  } | column --table --separator $'\t'
 }
 
 machinedeployments() {
