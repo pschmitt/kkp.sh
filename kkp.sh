@@ -594,12 +594,12 @@ projects() {
 # shellcheck disable=2120
 clusters() {
   local project_name="${1:-$KKP_PROJECT}"
-  local jq_fmt='.[] | .id + "\t" + .name + "\t" + $proj + "\t" + .spec.version'
+  local jq_fmt='.[] | .id + "\t" + .name + "\t" + $proj + "\t" + .spec.version + "\t" + (.spec.cniPlugin.type // "??") + "\t" + (.spec.cniPlugin.version // "??")'
 
   {
     if [[ -z "$NO_HEADER" ]]
     then
-      echo -e "ID\tNAME\tPROJECT\tVERSION"
+      echo -e "ID\tNAME\tPROJECT\tK8S\tCNI\tCNI_VERSION"
     fi
 
     if [[ -n "$project_name" ]]
