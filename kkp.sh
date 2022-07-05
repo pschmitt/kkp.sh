@@ -627,7 +627,7 @@ clusters() {
           get_clusters -n "$proj" | \
             jq -er --arg proj "$proj" "$jq_fmt"
         )&
-      done | sort
+      done | sort -k 2
       wait
     fi
   } | column --table --separator $'\t'
