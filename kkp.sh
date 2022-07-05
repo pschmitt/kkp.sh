@@ -211,7 +211,6 @@ guess_cluster() {
     '[select(.id == $x or (.name | test($x)))] | select(length > 0)[0]' \
        <<< "$cluster_data")"
   then
-    echo "$cluster_data" > /tmp/clusters.json
     return 1
   fi
 
