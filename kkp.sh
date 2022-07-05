@@ -33,7 +33,7 @@ list_available_cli_functions() {
     post_request
     check_
     kubeconfig_smart_edit
-    guess_
+    # guess_
   )
   local ignored_funcs_str
   ignored_funcs_str="$(IFS='|'; echo "${ignored_funcs[*]}")"
@@ -180,26 +180,38 @@ guess_project() {
     jq -er --arg x "$name_or_id" '.[] | select(.id == $x or (.name | test($x)))'
 }
 
+get_all_cluster_data() {
+  local cache_dir
+  cache_dir="${KKP_CACHE_DIR}/clusters"
+  mkdir -p "$cache_dir"
+
+  for proj in $(get_projects | jq -er '.[].id')
+  do
+    (
+      get_clusters "$proj" | \
+        jq -er --arg proj "$proj" '.[] + {"project": $proj}' \
+        > "${cache_dir}/${proj}.json"
+    )&
+  done
+  wait
+
+  cat "${cache_dir}"/*.json
+  rm -rf "$cache_dir"
+}
+
 guess_cluster() {
   local name_or_id="$1"
   local proj
   local cluster_data
 
-  cluster_data="$( (
-    for proj in $(get_projects | jq -er '.[].name')
-    do
-      (
-        get_clusters -n "$proj" | \
-          jq -er ".[]"
-      )&
-    done
-  ); wait)"
+  cluster_data="$(get_all_cluster_data)"
 
   local res
   if ! res="$(jq -er --arg x "$name_or_id" \
     '[select(.id == $x or (.name | test($x)))] | select(length > 0)[0]' \
        <<< "$cluster_data")"
   then
+    echo "$cluster_data" > /tmp/clusters.json
     return 1
   fi
 
@@ -646,7 +658,7 @@ machinedeployments() {
         jq -er --arg proj "$project_name" --arg cluster "$cluster_name" \
           "$jq_fmt"
     fi
-  } | column -t
+  } | column --table --separator $'\t'
 }
 
 kubeconfig_smart_edit() {
