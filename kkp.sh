@@ -728,6 +728,9 @@ all_kubeconfigs() {
   local cluster_name
   local output_file
 
+  rm -rf "$output_dir"
+  mkdir -p "$output_dir"
+
   echo_info "kubeconfigs will be stored in \"${output_dir}/\" [\$KKP_KUBECONFIG_DIR]"
   mkdir -p "$output_dir"
 
