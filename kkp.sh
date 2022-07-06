@@ -726,8 +726,9 @@ all_kubeconfigs() {
   local prefix="${KKP_KUBECONFIG_PREFIX:-kkp-}"
   local cluster_id project_id
   local cluster_name
+  local output_file
 
-  echo_info "kubeconfigs will be stored in ${output_dir}/"
+  echo_info "kubeconfigs will be stored in \"${output_dir}/\" [\$KKP_KUBECONFIG_DIR]"
   mkdir -p "$output_dir"
 
   for project_id in $(get_projects | jq -er '.[].id')
@@ -737,9 +738,13 @@ all_kubeconfigs() {
       do
         (
           cluster_name="$(get_cluster_name "$project_id" "$cluster_id")"
-          get_kubeconfig "$project_id" "$cluster_id" | \
+          output_file="${output_dir}/${cluster_name}.yaml"
+          if get_kubeconfig "$project_id" "$cluster_id" | \
             kubeconfig_smart_edit "$prefix" "$cluster_id" "$cluster_name" > \
-              "${output_dir}/${cluster_name}.yaml"
+              "${output_file}"
+          then
+            echo_info "Wrote ${output_file}"
+          fi
         )&
       done
       wait
