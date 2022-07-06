@@ -705,7 +705,7 @@ kubeconfig_smart_edit() {
   local cluster_name="$3"
 
   sed "s/${cluster_id}/${prefix}${cluster_name}/g" | \
-  sed -r "s/(name|user|current-context): default/\1: ${prefix}${cluster_name}/g"
+  sed -r "s/(name|user|current-context): default/\1: ${prefix}${cluster_name}-${cluster_id}/g"
 }
 
 kubeconfig() {
@@ -738,7 +738,7 @@ all_kubeconfigs() {
       do
         (
           cluster_name="$(get_cluster_name "$project_id" "$cluster_id")"
-          output_file="${output_dir}/${cluster_name}.yaml"
+          output_file="${output_dir}/${cluster_name}-${cluster_id}.yaml"
           if get_kubeconfig "$project_id" "$cluster_id" | \
             kubeconfig_smart_edit "$prefix" "$cluster_id" "$cluster_name" > \
               "${output_file}"
