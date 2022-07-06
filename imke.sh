@@ -21,6 +21,8 @@ translate_vars() {
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
 then
   export KKP_API_HOST=gks.gec.io
+  export KKP_KUBECONFIG_DIR=${KKP_KUBECONFIG_DIR:-${XDG_CONFIG_HOME:-${HOME}/.config}/kube/gks}
+  export KKP_KUBECONFIG_PREFIX=${KKP_KUBECONFIG_PREFIX:-gks-}
   translate_vars
 
   cd "$(cd "$(dirname "$0")" >/dev/null 2>&1; pwd -P)" || exit 9
