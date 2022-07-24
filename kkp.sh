@@ -218,9 +218,11 @@ guess_cluster() {
   fi
 
   local res
-  if ! res="$(jq -er --arg x "$name_or_id" \
+  res="$(jq -r --arg x "$name_or_id" \
     '[select(.id == $x or (.name | test($x; "i")))] | select(length > 0)[0]' \
        <<< "$cluster_data")"
+
+  if [[ -z "$res" ]]
   then
     return 1
   fi
@@ -244,10 +246,16 @@ guess_cluster_project_ids() {
   if [[ -z "$name_or_id" ]]
   then
     echo_error "Missing name or ID"
-    return 1
+    return 2
   fi
 
-  guess_cluster $project "$name_or_id" | jq -er '.project + " " + .id'
+  local -a args
+  if [[ -n "$project" ]]
+  then
+    args+=("$project")
+  fi
+
+  guess_cluster "${args[@]}" "$name_or_id" | jq -er '.project + " " + .id'
 }
 
 # API helper funcs
@@ -669,12 +677,6 @@ clusters() {
 machinedeployments() {
   local project_name="${1:-$KKP_PROJECT}"
   local cluster_name="${2:-$KKP_CLUSTER}"
-  local jq_fmt='.[] |
-    "\(.id)\t\(.name)\t" +
-    "\(.spec.template.versions.kubelet)\t" +
-    "\(.spec.template.cloud.openstack.flavor)\t" +
-    "\(.spec.template.cloud.openstack.diskSize // "N/A")\t" +
-    "\(.status.readyReplicas)/\(.status.readyReplicas)"'
 
   if [[ -z "$project_name" ]] && [[ -z "$cluster_name" ]]
   then
@@ -692,6 +694,13 @@ machinedeployments() {
     then
       echo -e "ID\tNAME\tVERSION\tFLAVOR\tDISK\tREPLICAS"
     fi
+
+    local jq_fmt='.[] |
+      "\(.id)\t\(.name)\t" +
+      "\(.spec.template.versions.kubelet)\t" +
+      "\(.spec.template.cloud.openstack.flavor)\t" +
+      "\(.spec.template.cloud.openstack.diskSize // "N/A")\t" +
+      "\(.status.readyReplicas)/\(.status.readyReplicas)"'
 
     get_machinedeployments "$project_id" "$cluster_id" | \
       jq -er --arg proj "$project_id" --arg cluster "$cluster_id" \
