@@ -846,7 +846,7 @@ then
   if [[ -n "$KKP_API_TOKEN" ]]
   then
     # Verify API token if provided
-    if ! whoami
+    if ! whoami &>/dev/null
     then
       echo_error "Invalid token provided."
       exit 1
