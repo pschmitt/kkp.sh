@@ -13,6 +13,7 @@ usage() {
   echo "    --host|-H       HOST       KKP API host        [\$KKP_API_HOST]"
   echo "    --project|-P    PROJECT    Target KKP project  [\$KKP_PROJECT]"
   echo "    --cluster|-c    CLUSTER    Target KKP cluster  [\$KKP_CLUSTER]"
+  echo "    --json|-j                  JSON output mode"
   echo "    --no-logout|-L             Do not invalidate token after exit"
   echo
   echo "ARGS:"
@@ -633,14 +634,23 @@ token() {
 }
 
 projects() {
-  local jq_fmt='.[] | .id + "\t" + .name + "\t"'
-  {
-    if [[ -z "$NO_HEADER" ]]
-    then
-      echo -e "ID\tPROJECT"
-    fi
-    get_projects | jq -er "$jq_fmt" | sort --key 2
-  } | column --table --separator $'\t'
+  local data
+  data="$(get_projects)"
+
+  if [[ "$KKP_OUTPUT" == "json" ]]
+  then
+    jq . <<< "$data"
+  else
+    local jq_fmt='.[] | .id + "\t" + .name + "\t"'
+    {
+      if [[ -z "$NO_HEADER" ]]
+      then
+        echo -e "ID\tPROJECT"
+      fi
+
+      jq -er "$jq_fmt" <<< "$data" | sort --key 2
+    } | column --table --separator $'\t'
+  fi
 }
 
 # shellcheck disable=2120
@@ -650,28 +660,41 @@ clusters() {
     .id + "\t" + .name + "\t" + $proj + "\t" + .spec.version + "\t" +
     (.spec.cniPlugin.type // "??") + " (" + (.spec.cniPlugin.version // "") + ")"'
 
-  {
-    if [[ -z "$NO_HEADER" ]]
-    then
-      echo -e "ID\tNAME\tPROJECT\tK8S\tCNI"
-    fi
+  if [[ "$KKP_OUTPUT" == "json" ]]
+  then
+    local proj
+    for proj in $(get_projects | jq -er '.[].name')
+    do
+      (
+        get_clusters -n "$proj" | \
+          jq -er --arg proj "$proj"
+      )&
+    done
+    wait
+  else
+    {
+      if [[ -z "$NO_HEADER" ]]
+      then
+        echo -e "ID\tNAME\tPROJECT\tK8S\tCNI"
+      fi
 
-    if [[ -n "$project_name" ]]
-    then
-      get_clusters -n "$project_name" | \
-        jq -er --arg proj "$project_name" "$jq_fmt"
-    else
-      local proj
-      for proj in $(get_projects | jq -er '.[].name')
-      do
-        (
-          get_clusters -n "$proj" | \
-            jq -er --arg proj "$proj" "$jq_fmt"
-        )&
-      done | sort -k 2
-      wait
-    fi
-  } | column --table --separator $'\t'
+      if [[ -n "$project_name" ]]
+      then
+        get_clusters -n "$project_name" | \
+          jq -er --arg proj "$project_name" "$jq_fmt"
+      else
+        local proj
+        for proj in $(get_projects | jq -er '.[].name')
+        do
+          (
+            get_clusters -n "$proj" | \
+              jq -er --arg proj "$proj" "$jq_fmt"
+          )&
+        done | sort -k 2
+        wait
+      fi
+    } | column --table --separator $'\t'
+  fi
 }
 
 machinedeployments() {
@@ -689,23 +712,30 @@ machinedeployments() {
   project_id=${res// *}
   cluster_id=${res//* }
 
-  {
-    if [[ -z "$NO_HEADER" ]]
-    then
-      echo -e "ID\tNAME\tVERSION\tFLAVOR\tDISK\tREPLICAS"
-    fi
+  local data
+  data="$(get_machinedeployments "$project_id" "$cluster_id")"
 
-    local jq_fmt='.[] |
-      "\(.id)\t\(.name)\t" +
-      "\(.spec.template.versions.kubelet)\t" +
-      "\(.spec.template.cloud.openstack.flavor)\t" +
-      "\(.spec.template.cloud.openstack.diskSize // "N/A")\t" +
-      "\(.status.readyReplicas)/\(.status.readyReplicas)"'
+  if [[ "$KKP_OUTPUT" == "json" ]]
+  then
+    jq . <<< "$data"
+  else
+    {
+      if [[ -z "$NO_HEADER" ]]
+      then
+        echo -e "ID\tNAME\tVERSION\tFLAVOR\tDISK\tREPLICAS"
+      fi
 
-    get_machinedeployments "$project_id" "$cluster_id" | \
+      local jq_fmt='.[] |
+        "\(.id)\t\(.name)\t" +
+        "\(.spec.template.versions.kubelet)\t" +
+        "\(.spec.template.cloud.openstack.flavor)\t" +
+        "\(.spec.template.cloud.openstack.diskSize // "N/A")\t" +
+        "\(.status.readyReplicas)/\(.status.readyReplicas)"'
+
       jq -er --arg proj "$project_id" --arg cluster "$cluster_id" \
-        "$jq_fmt"
-  } | column --table --separator $'\t'
+        "$jq_fmt" <<< "$data"
+    } | column --table --separator $'\t'
+  fi
 }
 
 kubeconfig_smart_edit() {
@@ -830,6 +860,10 @@ then
       --cluster|-c)
         KKP_CLUSTER="$2"
         shift 2
+        ;;
+      --json|-j)
+        KKP_OUTPUT=json
+        shift
         ;;
       --keep|--stay-alive|--no-logout|-L)
         NO_LOGOUT=1
