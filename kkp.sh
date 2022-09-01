@@ -290,11 +290,13 @@ oidc_login() {
   login_url="${base_url}${login_endpoint}"
 
   local final_url
+  # FIXME The form may contain deprecated ';' separators, hence the /;/&/
+  # https://gec-chat.slack.com/archives/C8FJLPPEU/p1662023927224019
   if ! final_url=$(NO_CACHE=1 curl -fsSL -o /dev/null -w '%{url_effective}' \
     -H 'Content-Type: application/x-www-form-urlencoded' \
     --data-urlencode "login=${username}" \
     --data-urlencode "password=${password}" \
-    "$login_url")
+    "${login_url//;/&}")
   then
     echo_error "OIDC Login failed." >&2
     return 1
