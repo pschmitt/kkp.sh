@@ -742,15 +742,18 @@ machinedeployments() {
 
 kubeconfig_smart_edit() {
   local prefix="$1"
-  local cluster_id="$2"
-  local cluster_name="$3"
+  local suffix="$2"
+  local cluster_id="$3"
+  local cluster_name="$4"
 
   sed "s/${cluster_id}/${prefix}${cluster_name}/g" | \
-  sed -r "s/(name|user|current-context): default/\1: ${prefix}${cluster_name}-${cluster_id}/g"
+  sed -r "s/(name|user|current-context): default/\1: ${prefix}${cluster_name}-${cluster_id}${suffix}/g"
 }
 
 kubeconfig() {
   local cluster_name="${KKP_CLUSTER:-${1}}"
+  local prefix="${KKP_KUBECONFIG_PREFIX:-}"
+  local suffix="${KKP_KUBECONFIG_SUFFIX:-}"
 
   local project_id
   project_id=$(get_cluster_project_id "$cluster_name")
@@ -759,12 +762,14 @@ kubeconfig() {
   cluster_id="$(get_cluster_id "$project_id" "$cluster_name")"
 
   get_kubeconfig "$project_id" "$cluster_id" | \
-    kubeconfig_smart_edit "$prefix" "$cluster_id" "$cluster_name"
+    kubeconfig_smart_edit "$prefix" "$suffix" \
+      "$cluster_id" "$cluster_name"
 }
 
 all_kubeconfigs() {
   local output_dir="${KKP_KUBECONFIG_DIR:-${XDG_CONFIG_HOME:-${HOME}/.config}/kube/kkp}"
   local prefix="${KKP_KUBECONFIG_PREFIX:-kkp-}"
+  local suffix="${KKP_KUBECONFIG_SUFFIX:-}"
   local cluster_id project_id
   local cluster_name
   local output_file
@@ -784,7 +789,8 @@ all_kubeconfigs() {
           cluster_name="$(get_cluster_name "$project_id" "$cluster_id")"
           output_file="${output_dir}/${cluster_name}-${cluster_id}.yaml"
           if get_kubeconfig "$project_id" "$cluster_id" | \
-            kubeconfig_smart_edit "$prefix" "$cluster_id" "$cluster_name" > \
+            kubeconfig_smart_edit "$prefix" "$suffix" \
+              "$cluster_id" "$cluster_name" > \
               "${output_file}"
           then
             echo_info "Wrote ${output_file}"
