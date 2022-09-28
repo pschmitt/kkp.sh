@@ -525,6 +525,26 @@ machinedeployment_restart() {
   post_request "v2/projects/${project_id}/clusters/${cluster_id}/machinedeployments/${machinedeploy_id}/restart"
 }
 
+get_ssh_keys() {
+  local project_id
+  local cluster_id
+
+  check_args_project_cluster "$1" "$2" || return 2
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      cluster_id="$(get_cluster_id "$project_id" "$3")"
+      ;;
+    *)
+      project_id="$1"
+      cluster_id="$2"
+      ;;
+  esac
+
+  get_request "v2/projects/${project_id}/clusters/${cluster_id}/sshkeys"
+}
+
 get_cluster_id() {
   local project_id cluster_name
 
@@ -740,6 +760,44 @@ machinedeployments() {
   fi
 }
 
+ssh_keys() {
+  local project_name="${1:-$KKP_PROJECT}"
+  local cluster_name="${2:-$KKP_CLUSTER}"
+
+  if [[ -z "$project_name" ]] && [[ -z "$cluster_name" ]]
+  then
+    echo_error "Missing project name and/or cluster name"
+    return 2
+  fi
+
+  local res project_id cluster_id
+  res="$(guess_cluster_project_ids $project_name $cluster_name)"
+  project_id=${res// *}
+  cluster_id=${res//* }
+
+  local data
+  data="$(get_ssh_keys "$project_id" "$cluster_id")"
+
+  if [[ "$KKP_OUTPUT" == "json" ]]
+  then
+    jq . <<< "$data"
+  else
+    {
+      if [[ -z "$NO_HEADER" ]]
+      then
+        echo -e "ID\tNAME\tPUBLIC KEY"
+      fi
+
+      local jq_fmt='.[] |
+        "\(.id)\t\(.name)\t" +
+        "\(.spec.publicKey)"'
+
+      jq -er --arg proj "$project_id" --arg cluster "$cluster_id" \
+        "$jq_fmt" <<< "$data"
+    } | column --table --separator $'\t'
+  fi
+}
+
 kubeconfig_smart_edit() {
   local prefix="$1"
   local suffix="$2"
@@ -940,6 +998,9 @@ then
       ;;
     machined*|md*)
       ACTION=machinedeployments
+      ;;
+    ssh-keys|ss*)
+      ACTION=ssh_keys
       ;;
     restart|roll)
       ACTION=machinedeployment_restart
