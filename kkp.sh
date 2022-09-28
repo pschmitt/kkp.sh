@@ -32,6 +32,7 @@ list_available_cli_functions() {
     api_request
     get_request
     post_request
+    put_request
     check_
     kubeconfig_smart_edit
     # guess_
@@ -369,6 +370,10 @@ post_request() {
   api_request POST "$@"
 }
 
+put_request() {
+  api_request PUT "$@"
+}
+
 # API functions
 
 whoami() {
@@ -543,6 +548,77 @@ get_ssh_keys() {
   esac
 
   get_request "v2/projects/${project_id}/clusters/${cluster_id}/sshkeys"
+}
+
+add_ssh_key() {
+  local project_id
+
+  check_args_project "$1" "$2" || return 2
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      shift 2
+      ;;
+    *)
+      project_id="$1"
+      shift
+      ;;
+  esac
+
+  local pubkey_path="$1"
+  if [[ ! -r "$pubkey_path" ]]
+  then
+    echo_error "No such file: $pubkey_path"
+    return 2
+  fi
+
+  local name pubkey fingerprint now
+  pubkey="$(cat "$pubkey_path")"
+  # FIXME Is this even used? Doesn't KKP compute this?
+  fingerprint="$(ssh-keygen -l -f <(cat "$pubkey_path") | awk '{ print $2 }')"
+  now="$(date -Iseconds)"
+
+  local data='{
+    "creationTimestamp": "'"${now}"'",
+    "id": "this-is-the-new-key",
+    "name": "'"${name}"'"},
+    "spec": {
+      "fingerprint": "'"${fingerprint}"'",
+      "publicKey": "'"${pubkey}"'"
+    }
+  }'
+
+  post_request "v1/projects/${project_id}/sshkeys" -d "$data"
+}
+
+assign_ssh_key_to_cluster() {
+  local project_id cluster_id key_id
+
+  check_args_project_cluster "$1" "$2" || return 2
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      cluster_id="$(get_cluster_id "$project_id" "$3")"
+      shift 3
+      ;;
+    *)
+      project_id="$1"
+      cluster_id="$2"
+      shift 2
+      ;;
+  esac
+
+  key_id="$1"
+  if [[ -z "$key_id" ]]
+  then
+    echo "Missing key ID" >&2
+    return 2
+  fi
+
+  put_request \
+    "v2/projects/${project_id}/clusters/${cluster_id}/sshkeys/${key_id}"
 }
 
 get_cluster_id() {
@@ -1001,6 +1077,9 @@ then
       ;;
     ssh-keys|ss*)
       ACTION=ssh_keys
+      ;;
+    add-ssh-key|ssh-key-add)
+      ACTION=add_ssh_key
       ;;
     restart|roll)
       ACTION=machinedeployment_restart
