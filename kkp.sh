@@ -535,6 +535,25 @@ machinedeployment_restart() {
   post_request "v2/projects/${project_id}/clusters/${cluster_id}/machinedeployments/${machinedeploy_id}/restart"
 }
 
+get_ssh_keys() {
+  local project_id
+
+  check_args_project "$1" "$2" || return 2
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      shift 2
+      ;;
+    *)
+      project_id="$1"
+      shift
+      ;;
+  esac
+
+  get_request "v1/projects/${project_id}/sshkeys"
+}
+
 get_cluster_ssh_keys() {
   local project_id
   local cluster_id
@@ -598,6 +617,33 @@ add_ssh_key() {
   }'
 
   post_request "v1/projects/${project_id}/sshkeys" -d "$data"
+}
+
+delete_ssh_key() {
+  local project_id
+
+  check_args_project "$1" "$2" || return 2
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      shift 2
+      ;;
+    *)
+      project_id="$1"
+      shift
+      ;;
+  esac
+
+  local key_id="$1"
+  if [[ -z "$key_id" ]]
+  then
+    echo_error "Missing SSH key ID"
+    return 2
+  fi
+
+  delete_request \
+    "v1/projects/${project_id}/sshkeys/${key_id}"
 }
 
 assign_ssh_key_to_cluster() {
