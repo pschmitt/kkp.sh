@@ -573,18 +573,16 @@ add_ssh_key() {
     return 2
   fi
 
-  local name pubkey fingerprint now
+  local name pubkey now
+  name="${2:-$(awk '{ print $NF }' "$pubkey_path")}"
   pubkey="$(cat "$pubkey_path")"
-  # FIXME Is this even used? Doesn't KKP compute this?
-  fingerprint="$(ssh-keygen -l -f <(cat "$pubkey_path") | awk '{ print $2 }')"
   now="$(date -Iseconds)"
 
   local data='{
+    "id": "does-not-matter",
+    "name": "'"${name}"'",
     "creationTimestamp": "'"${now}"'",
-    "id": "this-is-the-new-key",
-    "name": "'"${name}"'"},
     "spec": {
-      "fingerprint": "'"${fingerprint}"'",
       "publicKey": "'"${pubkey}"'"
     }
   }'
