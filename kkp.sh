@@ -535,7 +535,7 @@ machinedeployment_restart() {
   post_request "v2/projects/${project_id}/clusters/${cluster_id}/machinedeployments/${machinedeploy_id}/restart"
 }
 
-get_ssh_keys() {
+get_cluster_ssh_keys() {
   local project_id
   local cluster_id
 
@@ -860,7 +860,7 @@ ssh_keys() {
   cluster_id=${res//* }
 
   local data
-  data="$(get_ssh_keys "$project_id" "$cluster_id")"
+  data="$(get_cluster_ssh_keys "$project_id" "$cluster_id")"
 
   if [[ "$KKP_OUTPUT" == "json" ]]
   then
