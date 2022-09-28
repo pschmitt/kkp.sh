@@ -33,6 +33,7 @@ list_available_cli_functions() {
     get_request
     post_request
     put_request
+    delete_request
     check_
     kubeconfig_smart_edit
     # guess_
@@ -372,6 +373,10 @@ post_request() {
 
 put_request() {
   api_request PUT "$@"
+}
+
+delete_request() {
+  api_request DELETE "$@"
 }
 
 # API functions
