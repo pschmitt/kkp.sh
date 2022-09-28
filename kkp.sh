@@ -675,6 +675,35 @@ assign_ssh_key_to_cluster() {
     "v2/projects/${project_id}/clusters/${cluster_id}/sshkeys/${key_id}"
 }
 
+remove_ssh_key_from_cluster() {
+  local project_id cluster_id key_id
+
+  check_args_project_cluster "$1" "$2" || return 2
+
+  case "$1" in
+    -n|--name)
+      project_id="$(get_project_id "$2")"
+      cluster_id="$(get_cluster_id "$project_id" "$3")"
+      shift 3
+      ;;
+    *)
+      project_id="$1"
+      cluster_id="$2"
+      shift 2
+      ;;
+  esac
+
+  key_id="$1"
+  if [[ -z "$key_id" ]]
+  then
+    echo "Missing key ID" >&2
+    return 2
+  fi
+
+  delete_request \
+    "v2/projects/${project_id}/clusters/${cluster_id}/sshkeys/${key_id}"
+}
+
 get_cluster_id() {
   local project_id cluster_name
 
