@@ -583,6 +583,11 @@ add_ssh_key() {
   pubkey="$(cat "$pubkey_path")"
   now="$(date -Iseconds)"
 
+  if [[ -z "$name" ]]
+  then
+    name="kkp_sh-$(date '+%s')"
+  fi
+
   local data='{
     "id": "does-not-matter",
     "name": "'"${name}"'",
