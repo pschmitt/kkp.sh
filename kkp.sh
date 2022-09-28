@@ -1152,7 +1152,7 @@ then
     clusters|cl)
       ACTION=clusters
       ;;
-    project|pro*)
+    project|pro*|pr)
       ACTION=projects
       ;;
     machined*|md*)
