@@ -1173,6 +1173,9 @@ then
     add-ssh-key|ssh-key-add)
       ACTION=add_ssh_key
       ;;
+    delete-ssh-key|del-ssh-key)
+      ACTION=delete_ssh_key
+      ;;
     restart|roll)
       ACTION=machinedeployment_restart
       ;;
