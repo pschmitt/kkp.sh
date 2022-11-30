@@ -188,8 +188,10 @@ get_all_cluster_data() {
   cache_dir="${KKP_CACHE_DIR}/clusters"
   mkdir -p "$cache_dir"
 
-  local project_id
-  for project_id in $(get_projects | jq -er '.[].id')
+  local project_id project_ids
+  mapfile -t project_ids < <(get_projects | jq -er '.[].id')
+
+  for project_id in "${project_ids[@]}"
   do
     (
       get_clusters "$project_id" | \
@@ -837,14 +839,19 @@ projects() {
 # shellcheck disable=2120
 clusters() {
   local project_name="${1:-$KKP_PROJECT}"
+  # shellcheck disable=2016
   local jq_fmt='.[] |
     .id + "\t" + .name + "\t" + $proj + "\t" + .spec.version + "\t" +
     (.spec.cniPlugin.type // "??") + " (" + (.spec.cniPlugin.version // "") + ")"'
 
+  local proj
+  local -a projects
+  mapfile -t projects < <(get_projects | jq -er '.[].name')
+
   if [[ "$KKP_OUTPUT" == "json" ]]
   then
     local proj
-    for proj in $(get_projects | jq -er '.[].name')
+    for proj in "${projects[@]}"
     do
       (
         get_clusters -n "$proj" | \
@@ -864,8 +871,7 @@ clusters() {
         get_clusters -n "$project_name" | \
           jq -er --arg proj "$project_name" "$jq_fmt"
       else
-        local proj
-        for proj in $(get_projects | jq -er '.[].name')
+        for proj in "${projects[@]}"
         do
           (
             get_clusters -n "$proj" | \
