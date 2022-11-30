@@ -540,8 +540,6 @@ machinedeployment_restart() {
 get_ssh_keys() {
   local project_id
 
-  check_args_project "$1" "$2" || return 2
-
   case "$1" in
     -n|--name)
       project_id="$(get_project_id "$2")"
@@ -929,9 +927,9 @@ ssh_keys() {
   local project_name="${1:-$KKP_PROJECT}"
   local cluster_name="${2:-$KKP_CLUSTER}"
 
-  if [[ -z "$project_name" ]] && [[ -z "$cluster_name" ]]
+  if [[ -z "$project_name" ]]
   then
-    echo_error "Missing project name and/or cluster name"
+    echo_error "Missing project name (and/or cluster name)"
     return 2
   fi
 
@@ -941,7 +939,12 @@ ssh_keys() {
   cluster_id=${res//* }
 
   local data
-  data="$(get_cluster_ssh_keys "$project_id" "$cluster_id")"
+  if [[ -n "$cluster_id" ]]
+  then
+    data="$(get_cluster_ssh_keys "$project_id" "$cluster_id")"
+  else
+    data="$(get_ssh_keys "$project_id")"
+  fi
 
   if [[ "$KKP_OUTPUT" == "json" ]]
   then
