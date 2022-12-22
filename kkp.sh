@@ -373,6 +373,10 @@ post_request() {
   api_request POST "$@"
 }
 
+patch_request() {
+  api_request PATCH "$@"
+}
+
 put_request() {
   api_request PUT "$@"
 }
@@ -992,6 +996,44 @@ kubeconfig() {
       "$cluster_id" "$cluster_name"
 }
 
+enable_ingress_hostname() {
+  local cluster_name="$1"
+  local project_id cluster_id
+
+  project_id=$(get_cluster_project "$cluster_name" | jq -er '.id')
+  cluster_id=$(get_cluster_id "$project_id" "$cluster_name")
+
+  if [[ -z "$project_id" ]]
+  then
+    echo_error "Failed to determine project ID"
+    return 1
+  fi
+
+  if [[ -z "$cluster_id" ]]
+  then
+    echo_error "Failed to determine cluster ID"
+    return 1
+  fi
+
+  local endpoint="v2/projects/${project_id}/clusters/${cluster_id}"
+  local data
+  data="$(RAW=1 get_request "$endpoint")"
+
+  local patched_data
+  patched_data="$(jq -er \
+    '.spec.cloud.openstack.enableIngressHostname = true' <<< "$data")"
+
+  # FIXME There's always a diff here. GKS always returns the original data for
+  # some reason, even after patching
+  if diff <(jq -S . <<< "$data") <(jq -S . <<< "$patched_data") >/dev/null
+  then
+    echo_info "enableIngressHostname is already set. There's nothing to do."
+    return
+  fi
+
+  patch_request "$endpoint" -d "$patched_data"
+}
+
 all_kubeconfigs() {
   local output_dir="${KKP_KUBECONFIG_DIR:-${XDG_CONFIG_HOME:-${HOME}/.config}/kube/kkp}"
   local prefix="${KKP_KUBECONFIG_PREFIX:-kkp-}"
@@ -1184,6 +1226,9 @@ then
       ;;
     kubectl|kexec|ke)
       ACTION=kubectl
+      ;;
+    enable-ingress-hostname)
+      ACTION=enable_ingress_hostname
       ;;
     *)
       AVAILABLE_ACTIONS="$(list_available_cli_functions)"
