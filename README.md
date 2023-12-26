@@ -1,6 +1,6 @@
 # Requirements
 
-- bash 5.1 (5.2 will *NOT* work)
+- bash 5+
 - column
 - curl
 - jq
