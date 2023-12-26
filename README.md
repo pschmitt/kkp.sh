@@ -1,5 +1,3 @@
-# Requirements
-
 # 🚀 kkp.sh - Kubermatic Kubernetes Platform Utility Script 🌈
 
 `kkp.sh` is a versatile tool for interacting with the Kubermatic Kubernetes
