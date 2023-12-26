@@ -300,7 +300,7 @@ oidc_login() {
     -H 'Content-Type: application/x-www-form-urlencoded' \
     --data-urlencode "login=${username}" \
     --data-urlencode "password=${password}" \
-    "${login_url//;/&}")
+    "${login_url//;/\&}")
   then
     echo_error "OIDC Login failed." >&2
     return 1
