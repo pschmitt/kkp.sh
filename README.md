@@ -1,4 +1,4 @@
-# Requirement
+# Requirements
 
 - bash 5.1 (5.2 will *NOT* work)
 - curl
