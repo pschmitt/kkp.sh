@@ -1,7 +1,8 @@
 # 🚀 kkp.sh - Kubermatic Kubernetes Platform Utility Script 🌈
 
-`kkp.sh` is a versatile tool for interacting with the Kubermatic Kubernetes
-Platform (KKP), simplifying command-line management of KKP resources.
+`kkp.sh` is a versatile tool for interacting with the
+[Kubermatic Kubernetes Platform](https://www.kubermatic.com/) (KKP),
+simplifying command-line management of KKP resources.
 
 ## 🌟 Features
 
