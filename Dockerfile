@@ -4,14 +4,20 @@ FROM debian:11
 # hadolint ignore=DL3008,DL4006
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      bsdmainutils ca-certificates jq curl wget && \
+      bsdmainutils ca-certificates curl jq locales wget && \
     curl -fsSL https://curl-pipe.sh/kubectl | bash && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* && \
+    sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen && \
+    locale-gen
 
 COPY ./kkp.sh /usr/local/bin/kkp.sh
 COPY ./imke.sh /usr/local/bin/imke.sh
 
 RUN ln -sf /usr/local/bin/imke.sh /usr/local/bin/gks
+
+ENV LANG=en_US.UTF-8 \
+    LANGUAGE=en_US:en \
+    LC_ALL=en_US.UTF-8
 
 ENV KKP_API_HOST=gks.gec.io \
     KKP_USERNAME= \
