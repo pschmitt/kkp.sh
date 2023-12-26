@@ -35,7 +35,8 @@ You can also run the script using Podman/Docker:
 podman run -it --rm ghcr.io/pschmitt/kkp.sh ARGS
 ```
 
-Replace `ARGS` with the appropriate arguments for your use case.
+> [!NOTE]
+> The container targets GEC'S GKSv2 by default. To change this set `KKP_API_HOST`
 
 ## 🛠️ Usage
 
@@ -46,7 +47,7 @@ Execute `kkp.sh` as follows:
 ```
 
 > [!NOTE]
-> The `gks` script is a preset for German Edge Cloud's GKS v2 that
+> The `gks.sh` script is a preset for German Edge Cloud's GKS v2 that
 > targets https://gks.gec.io
 
 ### 🗝️ Authentication
